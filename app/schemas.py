@@ -21,6 +21,7 @@ class IncidentIn(BaseModel):
     additional_sources:list[Source]=[]
 class ApprovalIn(BaseModel):
     comment:str="Approved by reviewer"
+    backup_plan_id: str | None = Field(default=None, pattern=r"^(?:[0-9a-f]{64}|keep-original)$")
 
 
 class IncidentLookup(BaseModel):

@@ -106,7 +106,13 @@ table{width:100%;border-collapse:collapse}th{text-align:left;color:#8995a8;font-
    <div class="heading"><div><div class="eyebrow">HUMAN IN THE LOOP</div><h1>Approval queue</h1><p class="sub">Review incidents paused by financial exposure or low confidence.</p></div><span class="status paused" id="queueBadge">0 pending</span></div>
    <div class="panel"><div class="panelhead"><h3>Awaiting human decision</h3></div><div id="approvalList" class="empty">No approvals pending.</div>
     <form id="incidentApprovalForm" hidden>
-     <h4 id="incidentApprovalTitle"></h4><pre class="resultbox" id="incidentApprovalReport"></pre>
+     <h4 id="incidentApprovalTitle"></h4>
+     <div class="field" id="incidentBackupField" hidden>
+      <label for="incidentBackupPlan">Backup supplier plan</label>
+      <select id="incidentBackupPlan" aria-describedby="incidentBackupSummary"></select>
+     </div>
+     <p class="hint" id="incidentBackupSummary" aria-live="polite"></p>
+     <details class="approval-details"><summary>Original analysis report</summary><pre class="resultbox" id="incidentApprovalReport"></pre></details>
      <div class="field"><label for="incidentApprovalKey">Approval key</label><input id="incidentApprovalKey" type="password" maxlength="512" autocomplete="off" required></div>
      <div class="approval-controls"><button class="btn primary" type="submit">Approve incident</button><button class="btn" type="button" id="closeIncidentApproval">Cancel</button></div>
      <p id="incidentApprovalStatus" role="status"></p>
@@ -239,7 +245,27 @@ finally{btn.disabled=false;btn.textContent='Analyze disruption →'}}
 function refresh(){let paused=incidents.filter(x=>x.status==='PAUSED_HITL_REQUIRED').length,done=incidents.filter(x=>x.status==='COMPLETED').length,exp=incidents.reduce((a,x)=>a+Number(x.report?.financial_breakdown?.total_exposure||0),0);$('mTotal').textContent=incidents.length;$('mPaused').textContent=paused;$('mDone').textContent=done;$('mExposure').textContent=money(exp);$('approvalCount').textContent=paused;$('queueBadge').textContent=paused+' pending';renderRecent();renderIncidents();renderApprovals();renderChart();renderActivity()}
 function renderRecent(){let a=incidents.slice(0,5);$('recentRows').innerHTML=a.length?a.map(x=>`<tr><td class="id">${short(x.incident_id)}</td><td>${esc((x.report.affected_pos||[]).join(', ')||'None')}</td><td><span class="status ${statusClass(x.status)}">${x.status}</span></td><td>${money(x.report?.financial_breakdown?.total_exposure)}</td></tr>`).join(''):'<tr><td colspan="4" class="empty">No incidents yet. Create your first disruption.</td></tr>'}
 function renderIncidents(){if(!$('incidentRows'))return;let q=($('incidentSearch')?.value||'').toLowerCase();let a=incidents.filter(x=>(x.incident_id+' '+x.notice+' '+x.status).toLowerCase().includes(q));$('incidentRows').innerHTML=a.length?a.map(x=>`<tr><td class="id">${short(x.incident_id)}</td><td>${esc((x.notice||'').slice(0,55))}</td><td>${x.report?.affected_pos?.length||0}</td><td><span class="status ${statusClass(x.status)}">${x.status}</span></td><td>${money(x.report?.financial_breakdown?.total_exposure)}</td><td><button class="btn small" onclick="viewIncident('${x.incident_id}')">Details</button></td></tr>`).join(''):'<tr><td colspan="6" class="empty">No matching incidents.</td></tr>'}
-function viewIncident(id){let x=incidents.find(i=>i.incident_id===id);if(!x)return;$('detailPanel').style.display='block';$('detailContent').innerHTML=`<div class="kpirow"><span>Incident ID</span><b>${x.incident_id}</b></div><div class="kpirow"><span>Status</span><span class="status ${statusClass(x.status)}">${x.status}</span></div><div class="kpirow"><span>Affected POs</span><b>${(x.report.affected_pos||[]).join(', ')||'None'}</b></div><div class="kpirow"><span>Financial exposure</span><b>${money(x.report.financial_breakdown?.total_exposure)}</b></div><h4>Structured report</h4><pre class="resultbox">${esc(JSON.stringify(x.report,null,2))}</pre>`;$('detailPanel').scrollIntoView({behavior:'smooth'})}
+function viewIncident(id) {
+    const entry = incidents.find(item => item.incident_id === id);
+    if (!entry) return;
+    const report = entry.report;
+    const approvedPlan = report.approved_plan;
+    const planLabel = approvedPlan?.allocations.length
+        ? `${approvedPlan.allocations.map(row => `${row.supplier_id} × ${row.quantity}`).join(' + ')} · ${money(approvedPlan.total_backup_cost)}`
+        : 'Keep the original order';
+    const approvalRow = approvedPlan
+        ? `<div class="kpirow"><span>Approved supplier plan</span><b>${esc(planLabel)}</b></div>`
+        : '';
+    $('detailPanel').style.display = 'block';
+    $('detailContent').innerHTML = `
+        <div class="kpirow"><span>Incident ID</span><b>${entry.incident_id}</b></div>
+        <div class="kpirow"><span>Status</span><span class="status ${statusClass(entry.status)}">${entry.status}</span></div>
+        <div class="kpirow"><span>Affected POs</span><b>${esc((report.affected_pos || []).join(', ') || 'None')}</b></div>
+        ${approvalRow}
+        <div class="kpirow"><span>Financial exposure</span><b>${money(report.financial_breakdown?.total_exposure)}</b></div>
+        <h4>Structured report</h4><pre class="resultbox">${esc(JSON.stringify(report, null, 2))}</pre>`;
+    $('detailPanel').scrollIntoView({behavior:'smooth'});
+}
 function renderApprovals(){let a=incidents.filter(x=>x.status==='PAUSED_HITL_REQUIRED');$('approvalList').innerHTML=a.length?a.map(x=>`<div class="approval"><h4>Incident ${short(x.incident_id)}</h4><p>${esc((x.notice||'').slice(0,150))}</p><div class="kpirow"><span>Exposure</span><b>${money(x.report.financial_breakdown?.total_exposure)}</b></div><div class="kpirow"><span>Confidence</span><b>${x.report.confidence_score}</b></div><div class="kpirow"><span>Affected POs</span><b>${esc((x.report.affected_pos||[]).join(', '))||'None'}</b></div><div class="approval-controls"><button class="btn primary small" onclick="document.dispatchEvent(new CustomEvent('approvals:incident',{detail:'${x.incident_id}'}))">Review incident</button></div></div>`).join(''):'<div class="empty">No approvals pending.</div>'}
 function renderActivity(){let a=incidents.slice(0,4);$('activity').innerHTML=a.length?a.map(x=>`<div class="activity"><div class="bubble">${x.status==='COMPLETED'?'✓':'◷'}</div><div><b>${({COMPLETED:'Incident completed',PAUSED_HITL_REQUIRED:'Approval required',FAILED:'Analysis failed'})[x.status]||'Incident updated'}</b><small>${short(x.incident_id)} · ${x.created?'Tracked '+new Date(x.created).toLocaleString():'Saved record'}</small></div></div>`).join(''):'<div class="empty">Your activity will appear here.</div>'}
 function renderChart(){

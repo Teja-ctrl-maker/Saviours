@@ -10,7 +10,7 @@ from app.db import check_ready,init_db,get,get_reports,idem_get,idem_set
 from app.schemas import IncidentIn,ApprovalIn,IncidentLookup
 from app.config import database_storage
 from app.email_approvals import require_approval_key, router as email_approval_router
-from app.services import run
+from app.services import BackupPlanUnavailable, IncidentAlreadyReviewed, backup_options, matching_orders, run
 from app.what_if_demo import router as what_if_demo_router
 from sourcing_demo.site import create_demo_app
 
@@ -71,16 +71,36 @@ def status(incident_id:str):
     row=get(incident_id)
     if not row:raise HTTPException(404,"Incident not found")
     return json.loads(row["report"])
+
+
+def pending_incident(incident_id):
+    row = get(incident_id)
+    if not row:
+        raise HTTPException(404, "Incident not found")
+    if row["status"] != "PAUSED_HITL_REQUIRED":
+        raise HTTPException(409, "Incident is not awaiting approval")
+    return IncidentIn.model_validate_json(row["request"]), json.loads(row["facts"])
+
+
+@app.get("/api/v1/incidents/{incident_id}/backup-options")
+def incident_backup_options(incident_id: str, response: Response):
+    payload, facts = pending_incident(incident_id)
+    selected = facts["selected"]
+    options = backup_options(payload, selected, matching_orders(selected)) if selected else []
+    response.headers["Cache-Control"] = "no-store"
+    return {"options": options, "recommended_plan_id": options[0]["plan_id"] if options else None}
+
+
 @app.post("/api/v1/incidents/{incident_id}/approve")
 def approve(incident_id:str,payload:ApprovalIn,x_api_key:str|None=Header(None,alias="X-API-Key")):
     require_approval_key(x_api_key)
-    row=get(incident_id)
-    if not row:raise HTTPException(404,"Incident not found")
-    report=json.loads(row["report"])
-    if report["status"]!="PAUSED_HITL_REQUIRED":raise HTTPException(409,"Incident is not awaiting approval")
-    from app.schemas import IncidentIn
-    result=run(IncidentIn.model_validate(json.loads(row["request"])),incident_id,json.loads(row["facts"]),True)
-    return result
+    request, facts = pending_incident(incident_id)
+    try:
+        return run(request, incident_id, facts, approved=True, backup_plan_id=payload.backup_plan_id)
+    except BackupPlanUnavailable as error:
+        raise HTTPException(409, "This backup option is no longer available. Reopen the incident to compare current options.") from error
+    except IncidentAlreadyReviewed as error:
+        raise HTTPException(409, "Incident is not awaiting approval") from error
 
 
 # Dataset benchmark endpoints (standalone alternate-supplier engine)

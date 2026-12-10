@@ -14,7 +14,7 @@
     let incident = null;
 
     async function call(path, key, body) {
-        const headers = {"X-API-Key": key};
+        const headers = key ? {"X-API-Key": key} : {};
         if (body !== undefined) headers["Content-Type"] = "application/json";
         const response = await fetch(path, {
             cache: "no-store", method: body === undefined ? "GET" : "POST", headers,
@@ -202,41 +202,90 @@
     byId("lockEmailApproval").addEventListener("click", lock);
 
     const incidentForm = byId("incidentApprovalForm");
+    const backupSelect = byId("incidentBackupPlan");
+    const backupSummary = byId("incidentBackupSummary");
+    const incidentSubmit = incidentForm.querySelector('button[type="submit"]');
+
     function closeIncident() {
         incident = null;
         incidentForm.reset();
         incidentForm.hidden = true;
+        byId("incidentBackupField").hidden = true;
+        backupSelect.replaceChildren();
+        backupSummary.textContent = "";
         byId("incidentApprovalReport").textContent = "";
         byId("incidentApprovalStatus").textContent = "";
     }
+
+    function renderBackupSelection() {
+        const selected = incident.options.find(plan => plan.plan_id === backupSelect.value);
+        backupSummary.textContent = selected
+            ? `Simulated ERP · Backup purchase ${money(selected.total_backup_cost)} · Exposure ${money(selected.incremental_cost)} · ${selected.lead_time_days} days`
+            : "The simulated offers cannot cover the full quantity by the deadline. This approval keeps the original order.";
+        incidentSubmit.textContent = selected ? "Approve selected plan" : "Approve keeping the original order";
+    }
+
+    backupSelect.addEventListener("change", renderBackupSelection);
     document.addEventListener("approvals:lock", () => { lock(); closeIncident(); });
-    document.addEventListener("approvals:incident", (event) => {
+    document.addEventListener("approvals:incident", async (event) => {
         const saved = incidents.find((item) => item.incident_id === event.detail);
         if (!saved) return;
         closeIncident();
-        incident = saved;
+        const review = {saved, options: null};
+        incident = review;
         byId("incidentApprovalTitle").textContent = `Review incident ${short(saved.incident_id)}`;
         byId("incidentApprovalReport").textContent = JSON.stringify(saved.report, null, 2);
         incidentForm.hidden = false;
-        byId("incidentApprovalKey").focus();
+        backupSummary.textContent = "Loading feasible supplier plans…";
+        incidentSubmit.textContent = "Approve incident";
+        incidentSubmit.disabled = true;
+        try {
+            const result = await call(`/api/v1/incidents/${encodeURIComponent(saved.incident_id)}/backup-options`);
+            if (incident !== review) return;
+            review.options = result.options;
+            const choices = result.options.map(plan => {
+                const suppliers = plan.allocations.map(row => `${row.supplier_name} (${row.supplier_id}) × ${row.quantity}`).join(" + ");
+                const label = `${suppliers} · ${money(plan.total_backup_cost)} · ${plan.lead_time_days} days`;
+                return new Option(plan.plan_id === result.recommended_plan_id ? `Recommended · ${label}` : label, plan.plan_id);
+            });
+            backupSelect.replaceChildren(...choices);
+            backupSelect.value = result.recommended_plan_id ?? "";
+            backupSelect.disabled = false;
+            byId("incidentBackupField").hidden = choices.length === 0;
+            renderBackupSelection();
+            incidentSubmit.disabled = false;
+            (choices.length ? backupSelect : byId("incidentApprovalKey")).focus();
+        } catch (error) {
+            if (incident !== review) return;
+            backupSummary.textContent = "";
+            byId("incidentApprovalStatus").textContent = error.message;
+        }
     });
     byId("closeIncidentApproval").addEventListener("click", closeIncident);
     incidentForm.addEventListener("submit", async (event) => {
         event.preventDefault();
-        if (!incident) return;
-        const saved = incident;
-        const button = incidentForm.querySelector('button[type="submit"]');
-        button.disabled = true;
+        if (!incident?.options || incidentSubmit.disabled) return;
+        const review = incident;
+        const saved = review.saved;
+        const body = {
+            comment: "Approved by dashboard reviewer",
+            backup_plan_id: backupSelect.value || "keep-original",
+        };
+        incidentSubmit.disabled = true;
+        backupSelect.disabled = true;
         try {
             const report = await call(`/api/v1/incidents/${encodeURIComponent(saved.incident_id)}/approve`,
-                byId("incidentApprovalKey").value, {comment: "Approved by dashboard reviewer"});
+                byId("incidentApprovalKey").value, body);
             addReport(report, saved.notice);
-            if (incident === saved) closeIncident();
-            toast("Incident approved and resumed.");
+            if (incident === review) closeIncident();
+            toast("Approved plan saved to the incident.");
         } catch (error) {
-            if (incident === saved) byId("incidentApprovalStatus").textContent = error.message;
+            if (incident === review) byId("incidentApprovalStatus").textContent = error.message;
         } finally {
-            button.disabled = false;
+            if (incident === review) {
+                incidentSubmit.disabled = false;
+                backupSelect.disabled = false;
+            }
         }
     });
 

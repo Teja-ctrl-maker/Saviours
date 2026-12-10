@@ -12,7 +12,7 @@ The public release contains a fictional procurement fixture, a synthetic **What-
 | --- | --- | --- |
 | **New disruption** | Pasted supplier email or other notice text, source metadata, and a backup delivery deadline | Affected POs, contract citation, penalty estimate, backup allocation, and review status |
 | **Incidents** | A previously tracked incident or its full ID | The saved analysis and current status from SQLite |
-| **Approvals** | A paused incident and a reviewer key | A completed incident using the previously extracted facts |
+| **Approvals** | A paused incident, a supplier plan, and a reviewer key | A completed incident with the approved allocation and updated costs |
 | **What-if** | A bundled synthetic incident, delay assumptions, approved suppliers, and cost preferences | On-time coverage, supplier allocation, cost, and remaining shortage across scenarios |
 | **Dataset Evaluation** | A search, outcome filter, or PO ID | Precomputed supplier benchmark results and the offers behind each scenario |
 
@@ -106,7 +106,8 @@ Open **Dataset Evaluation** and search for `PO-000004` to inspect a split, `PO-0
 | `POST` | `/api/v1/incidents/ingest` | Analyze a notice with an `Idempotency-Key` header |
 | `GET` | `/api/v1/incidents/{incident_id}` | Read a saved report by ID |
 | `POST` | `/api/v1/incidents/lookup` | Read tracked reports using a JSON array in `incident_ids` |
-| `POST` | `/api/v1/incidents/{incident_id}/approve` | Complete a paused incident with a valid `X-API-Key` |
+| `GET` | `/api/v1/incidents/{incident_id}/backup-options` | List feasible backup plans and the recommended plan ID for a paused incident |
+| `POST` | `/api/v1/incidents/{incident_id}/approve` | Complete a paused incident with a valid `X-API-Key` and an optional `backup_plan_id` |
 | `GET` | `/api/v1/evaluation/summary` | Read the benchmark summary and dataset manifest |
 | `GET` | `/api/v1/evaluation/scenarios` | Search with `q`, filter by `status`, and navigate with `limit` and `offset` |
 | `GET` | `/api/v1/evaluation/scenarios/{po_id}` | View the source scenario, its offers, and the expected plan |
@@ -145,6 +146,8 @@ See the Railway guides for [volumes](https://docs.railway.com/volumes) and [heal
 By default, incidents pause when exposure exceeds ₹8,50,000 or confidence falls below 0.85. Configure those values with `HITL_EXPOSURE_THRESHOLD` and `HITL_CONFIDENCE_THRESHOLD`.
 
 Approval requires `APPROVAL_API_KEY`. For local development, copy [`.env.example`](.env.example) to `.env`, set the key, and add `--env-file .env` to the Uvicorn command. On Railway, set it as a service variable. Use the key in the dashboard's **Approvals** panel or as the `X-API-Key` request header.
+
+Open **Approvals → Review incident** and choose a **Backup supplier plan**. Each feasible option shows suppliers, quantities, total backup purchase cost, and lead time. The cheapest plan is selected initially. Changing the plan previews the new exposure. **Approve selected plan** saves the chosen allocation and costs in the incident. If the simulated ERP offers cannot cover the full quantity by the deadline, the reviewer can approve keeping the original order. The API accepts `keep-original` for that case.
 
 Gmail approval connects to a separate SupplyGuard email workflow service. Set `SUPPLYGUARD_EMAIL_WORKFLOW_API_URL` and `SUPPLYGUARD_EMAIL_WORKFLOW_API_KEY` to connect a service you operate. The included approval panel can open workflow runs and request authenticated review actions. A fresh clone starts with an empty incident database and no connected mailbox.
 

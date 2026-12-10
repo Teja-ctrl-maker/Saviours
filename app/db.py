@@ -19,6 +19,22 @@ def check_ready():
 
 def save(i,status,req,facts,report):
     with closing(db()) as c, c: c.execute("INSERT OR REPLACE INTO incidents VALUES(?,?,?,?,?)",(i,status,json.dumps(req),json.dumps(facts),json.dumps(report)))
+
+
+def save_approval(incident_id, report):
+    details = {"incident_id": incident_id, "backup_plan_id": report["approved_plan"].get("plan_id")}
+    with closing(db()) as connection, connection:
+        updated = connection.execute(
+            "UPDATE incidents SET status=?, report=? WHERE id=? AND status='PAUSED_HITL_REQUIRED'",
+            (report["status"], json.dumps(report), incident_id),
+        )
+        if updated.rowcount == 0:
+            return False
+        connection.execute("INSERT INTO audit(event,details) VALUES(?,?)",
+                           ("incident_COMPLETED", json.dumps(details)))
+    return True
+
+
 def get(i):
     with closing(db()) as c:
         r=c.execute("SELECT * FROM incidents WHERE id=?",(i,)).fetchone()
