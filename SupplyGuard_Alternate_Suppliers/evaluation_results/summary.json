@@ -1,0 +1,18 @@
+{
+  "total_scenarios": 1500,
+  "exact_matches": 1500,
+  "failed_scenarios": 0,
+  "accuracy_percent": 100.0,
+  "actual_outcome_counts": {
+    "NO_ON_TIME_PLAN": 577,
+    "SINGLE_SUPPLIER": 325,
+    "TWO_SUPPLIER_SPLIT": 598
+  },
+  "comparison_fields": [
+    "plan_status",
+    "supplier allocations",
+    "landed cost",
+    "full arrival date",
+    "unfilled units"
+  ]
+}

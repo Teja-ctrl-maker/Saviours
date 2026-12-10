@@ -1,0 +1,8 @@
+Subject: Shipping desk message regarding South Larch
+
+Notice reference: SG-74105218-N1
+Issuer type: supplier
+Issued (UTC): 2032-01-19T09:00:00Z
+Our consignments via the Granite Reach lane and South Larch are affected by material shortage.
+Disruption onset: 2032-01-19.
+Dispatch currently estimates arrival 2032-01-23 for incoming valve trims.

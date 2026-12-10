@@ -1,0 +1,33 @@
+{
+  "dataset_version": "1.0",
+  "seed": 814723,
+  "synthetic_sourcing_evidence": true,
+  "source_relationship_db_sha256": "468c07468cde601e14fe6a8395a84f8b650174a3915543d9a7615a36d1e50773",
+  "source_erp_workbook_sha256": "9022d6fff130e8b6716cbb503dcd08389997c31003d5d87171c704374a843f8b",
+  "scenario_count": 1500,
+  "offer_count": 18989,
+  "outcomes": {
+    "NO_ON_TIME_PLAN": 577,
+    "SINGLE_SUPPLIER": 325,
+    "TWO_SUPPLIER_SPLIT": 598
+  },
+  "profiles_and_outcomes": {
+    "URGENT_ALERT": {
+      "NO_ON_TIME_PLAN": 453,
+      "SINGLE_SUPPLIER": 39,
+      "TWO_SUPPLIER_SPLIT": 8
+    },
+    "EARLY_WARNING": {
+      "SINGLE_SUPPLIER": 286,
+      "TWO_SUPPLIER_SPLIT": 168,
+      "NO_ON_TIME_PLAN": 46
+    },
+    "CONSTRAINED_STOCK": {
+      "TWO_SUPPLIER_SPLIT": 422,
+      "NO_ON_TIME_PLAN": 78
+    }
+  },
+  "currency": "INR",
+  "price_unit_in_jsonl": "paise",
+  "warehouse_inventory_applied": false
+}

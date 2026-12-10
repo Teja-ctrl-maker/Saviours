@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>SupplyGuard · Sourcing what-if</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="dashboard.js" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="frame topbar-inner">
+      <span class="brand">Supply<span>Guard</span></span>
+      <span class="demo-label">Synthetic demo</span>
+    </div>
+  </header>
+
+  <main class="frame">
+    <div class="intro">
+      <h1>Sourcing what-if</h1>
+      <p>Test delays to the original shipment and backup supplier A to see how cost, exposure, and coverage change.</p>
+    </div>
+
+    <section class="baseline" aria-label="Incident baseline">
+      <div><span>Demand</span><strong id="demand">–</strong></div>
+      <div><span>Backup deadline</span><strong id="deadline">–</strong></div>
+      <div><span>Baseline order</span><strong id="baseline-order">–</strong></div>
+      <div><span>Baseline backup cost</span><strong id="baseline-cost">–</strong></div>
+    </section>
+
+    <div class="workspace">
+      <section class="panel control-panel" aria-labelledby="inputs-heading">
+        <div class="panel-heading">
+          <h2 id="inputs-heading">Scenario inputs</h2>
+          <button id="reset" type="button" disabled>Reset</button>
+        </div>
+        <form id="scenario-form">
+          <fieldset id="inputs" disabled>
+            <div class="delay-inputs">
+              <div>
+                <label for="incumbent-delay">Original supplier extra delay</label>
+                <div class="number-input">
+                  <input id="incumbent-delay" type="number" min="0" max="365" step="1" required aria-describedby="incumbent-arrival">
+                  <span aria-hidden="true">days</span>
+                </div>
+                <p id="incumbent-arrival" class="field-note"></p>
+              </div>
+              <div>
+                <label for="delay">Backup supplier A delay</label>
+                <div class="number-input">
+                  <input id="delay" type="number" min="0" max="365" step="1" required aria-describedby="arrival">
+                  <span aria-hidden="true">days</span>
+                </div>
+                <p id="arrival" class="field-note"></p>
+              </div>
+            </div>
+            <label class="trusted-option"><input id="approve-trusted" type="checkbox"> Allow orders from A</label>
+
+            <label for="budget">Relationship budget</label>
+            <div class="number-input">
+              <span aria-hidden="true">₹</span>
+              <input id="budget" type="number" min="0" max="1000000" step="0.01" required aria-describedby="budget-help">
+            </div>
+            <p id="budget-help" class="field-note">Extra spend allowed for supplier relationships at the same coverage.</p>
+
+            <fieldset class="alternatives">
+              <legend>Approved alternatives</legend>
+              <p class="field-note">Trust minimum 80/100 · reliability minimum 85/100</p>
+              <div id="supplier-options"></div>
+            </fieldset>
+          </fieldset>
+        </form>
+      </section>
+
+      <section class="panel results-panel" aria-labelledby="results-heading">
+        <div class="panel-heading">
+          <h2 id="results-heading">Recommended commitment</h2>
+        </div>
+        <p id="status" class="status" role="status" aria-live="polite">Loading the demo incident…</p>
+        <div id="result" hidden>
+          <dl class="metrics">
+            <div><dt>Contract penalty</dt><dd id="penalty"></dd><small id="penalty-days"></small></div>
+            <div><dt>Committed backup cost</dt><dd id="cost"></dd><small id="cost-change"></small></div>
+            <div id="exposure-card"><dt>Total scenario exposure</dt><dd id="exposure"></dd><small id="exposure-note"></small></div>
+          </dl>
+          <dl class="metrics coverage-metrics">
+            <div><dt>On time in scenario</dt><dd id="on-time"></dd><small id="coverage"></small></div>
+            <div id="shortfall-card"><dt>Worst-case shortfall</dt><dd id="shortfall"></dd><small>Across baseline and simulated delay</small></div>
+          </dl>
+
+          <div class="table-wrap">
+            <table>
+              <caption>Supplier allocation</caption>
+              <thead><tr><th scope="col">Supplier</th><th scope="col">Ordered</th><th scope="col">On time</th><th scope="col">Cost</th></tr></thead>
+              <tbody id="allocations"></tbody>
+            </table>
+          </div>
+
+          <section class="rationale" aria-labelledby="rationale-heading">
+            <h3 id="rationale-heading">Why this order?</h3>
+            <p id="priority"></p>
+            <p id="excluded" hidden></p>
+          </section>
+          <details class="model-calculation">
+            <summary>Model calculation</summary>
+            <dl>
+              <dt>Coverage</dt>
+              <dd id="model-coverage"></dd>
+              <dt>Sourcing cost</dt>
+              <dd id="model-cost"></dd>
+              <dt>Incumbent contract penalty</dt>
+              <dd id="model-penalty"></dd>
+              <dd id="model-clauses"></dd>
+              <dt>Total scenario exposure</dt>
+              <dd id="model-exposure"></dd>
+            </dl>
+          </details>
+        </div>
+      </section>
+    </div>
+  </main>
+</body>
+</html>

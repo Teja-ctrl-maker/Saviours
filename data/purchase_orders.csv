@@ -1,0 +1,5 @@
+po_id,supplier_id,product_id,product_name,quantity,po_value_inr,status
+PO-0001,SUP-B,PRD-001,Lithium Battery Pack,400,140000,OPEN
+PO-0255,SUP-B,PRD-001,Lithium Battery Pack,750,450000,OPEN
+PO-0278,SUP-B,PRD-001,Lithium Battery Pack,100,85000,OPEN
+PO-0295,SUP-B,PRD-001,Lithium Battery Pack,200,120000,OPEN

@@ -1,0 +1,72 @@
+{
+  "as_of_utc": "2032-01-20T11:00:00Z",
+  "warehouse_stock": [
+    {
+      "item_id": "SKU-4106",
+      "destination_id": "DST-5916",
+      "units": 11
+    },
+    {
+      "item_id": "SKU-4106-ALT",
+      "destination_id": "DST-5916",
+      "units": 129
+    },
+    {
+      "item_id": "SKU-4106",
+      "destination_id": "DST-5916-REMOTE",
+      "units": 86
+    }
+  ],
+  "vendor_offers": [
+    {
+      "vendor_id": "SG-74105218-V444",
+      "item_id": "SKU-4106",
+      "destination_id": "DST-5916",
+      "available_units": 19,
+      "arrival_date": "2032-01-21",
+      "unit_price": "706.00",
+      "fixed_freight": "2.00",
+      "currency": "INR"
+    },
+    {
+      "vendor_id": "SG-74105218-V968",
+      "item_id": "SKU-4106",
+      "destination_id": "DST-5916",
+      "available_units": 17,
+      "arrival_date": "2032-01-20",
+      "unit_price": "711.00",
+      "fixed_freight": "5.00",
+      "currency": "INR"
+    },
+    {
+      "vendor_id": "SG-74105218-V141",
+      "item_id": "SKU-4106-ALT",
+      "destination_id": "DST-5916",
+      "available_units": 64,
+      "arrival_date": "2032-01-22",
+      "unit_price": "1.00",
+      "fixed_freight": "0.00",
+      "currency": "INR"
+    },
+    {
+      "vendor_id": "SG-74105218-V746",
+      "item_id": "SKU-4106",
+      "destination_id": "DST-5916",
+      "available_units": 32,
+      "arrival_date": "2032-01-18",
+      "unit_price": "789.00",
+      "fixed_freight": "0.00",
+      "currency": "INR"
+    },
+    {
+      "vendor_id": "SG-74105218-V676",
+      "item_id": "SKU-4106",
+      "destination_id": "DST-5916",
+      "available_units": 52,
+      "arrival_date": "2032-01-24",
+      "unit_price": "354.00",
+      "fixed_freight": "0.00",
+      "currency": "INR"
+    }
+  ]
+}

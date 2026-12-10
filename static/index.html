@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SupplyGuard | Control Tower</title>
+<style>
+:root{--navy:#101b33;--navy2:#172747;--blue:#4263eb;--cyan:#16b8a6;--ink:#19243a;--muted:#718096;--line:#e6ebf2;--bg:#f4f7fb;--white:#fff;--red:#df5360;--amber:#d99527;--green:#15966b;--shadow:0 8px 28px rgba(22,37,66,.07)}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}
+button,input,select,textarea{font:inherit}button{cursor:pointer}
+.app{display:flex;min-height:100vh}.sidebar{width:248px;background:var(--navy);color:#d7e0f0;padding:22px 15px;display:flex;flex-direction:column;flex-shrink:0}
+.brand{display:flex;align-items:center;gap:11px;padding:2px 12px 28px}.brandmark{width:36px;height:36px;border-radius:11px;background:linear-gradient(135deg,#5b7cff,#13bda9);display:grid;place-items:center;color:white;font-weight:900;font-size:18px}.brand b{font-size:16px;letter-spacing:1.4px;color:#fff}.brand small{display:block;color:#8fa2c3;font-size:10px;margin-top:3px;letter-spacing:1.5px}
+.navlabel{font-size:10px;color:#7185a8;letter-spacing:1.4px;padding:15px 13px 8px;font-weight:700}.nav{display:flex;align-items:center;gap:12px;padding:11px 13px;border-radius:9px;color:#aebbd1;margin:2px 0;text-decoration:none;cursor:pointer}.nav:hover,.nav.active{background:#24375b;color:#fff}.nav .ico{width:19px;text-align:center;font-size:16px}.nav .count{margin-left:auto;background:#d99527;color:#fff;border-radius:20px;padding:2px 7px;font-size:10px}.sidefoot{margin-top:auto;border-top:1px solid #293957;padding:16px 10px 0;color:#8192ae;font-size:11px;line-height:1.6}
+.main{flex:1;min-width:0}.topbar{height:70px;background:#fff;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;padding:0 32px;position:sticky;top:0;z-index:5}.crumb{font-size:13px;color:var(--muted)}.crumb b{color:var(--ink)}.topright{display:flex;align-items:center;gap:18px}.live{display:flex;align-items:center;gap:7px;color:var(--green);font-size:12px;font-weight:700}.dot{width:7px;height:7px;border-radius:50%;background:#1bb987;box-shadow:0 0 0 4px #e3f7ef}.avatar{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:#e8edff;color:#3554c9;font-weight:800}
+.content{max-width:1440px;margin:auto;padding:28px 32px 50px}.page{display:none}.page.active{display:block}.heading{display:flex;justify-content:space-between;align-items:flex-start;gap:18px;margin-bottom:22px}.eyebrow{color:var(--blue);font-size:10px;font-weight:800;letter-spacing:1.7px;text-transform:uppercase}.heading h1{font-size:25px;margin:6px 0 5px;letter-spacing:-.5px}.sub{color:var(--muted);margin:0;font-size:13px}.btn{border:1px solid var(--line);background:#fff;color:#34425b;padding:10px 14px;border-radius:8px;font-weight:650;display:inline-flex;align-items:center;gap:8px}.btn:hover{border-color:#b8c5dc}.btn.primary{background:var(--blue);border-color:var(--blue);color:#fff}.btn.dark{background:var(--navy);border-color:var(--navy);color:white}.btn.small{padding:7px 10px;font-size:12px}.btn:disabled{opacity:.5;cursor:not-allowed}
+.cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:15px;margin-bottom:18px}.card,.panel{background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow)}.metric{padding:18px 19px}.metric-top{display:flex;justify-content:space-between;align-items:center;color:var(--muted);font-size:12px}.metric-icon{width:31px;height:31px;border-radius:9px;display:grid;place-items:center;background:#edf1ff;color:#4964d8;font-size:16px}.metric strong{display:block;font-size:25px;margin:13px 0 3px;letter-spacing:-.5px}.metric small{color:var(--muted);font-size:11px}.positive{color:var(--green)!important}.warning{color:var(--amber)!important}
+.columns{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(290px,1fr);gap:16px}.panel{padding:19px;margin-bottom:16px}.panelhead{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px}.panelhead h3{font-size:14px;margin:0}.muted{color:var(--muted)}.chart{height:185px;display:flex;align-items:end;gap:14px;padding:15px 10px 0;border-bottom:1px solid var(--line)}.barwrap{height:100%;flex:1;display:flex;align-items:end;gap:4px;justify-content:center;position:relative}.bar{width:38%;max-width:30px;border-radius:5px 5px 0 0;background:#dce5ff}.bar.alt{background:#5a75ed}.barwrap span{position:absolute;bottom:-23px;font-size:10px;color:var(--muted)}.legend{display:flex;gap:15px;margin-top:34px;font-size:11px;color:var(--muted)}.legend i{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:5px;background:#dce5ff}.legend i.blue{background:#5a75ed}
+.status{font-size:10px;padding:5px 8px;border-radius:20px;font-weight:750;white-space:nowrap}.status.done{background:#e6f7ef;color:#13865e}.status.paused{background:#fff3df;color:#a56a12}.status.failed{background:#ffebed;color:#bd3e4a}.status.info{background:#edf1ff;color:#405bc6}
+table{width:100%;border-collapse:collapse}th{text-align:left;color:#8995a8;font-size:10px;letter-spacing:.8px;text-transform:uppercase;font-weight:750;padding:11px 10px;border-bottom:1px solid var(--line)}td{padding:13px 10px;border-bottom:1px solid #eff2f6;font-size:12px}tr:last-child td{border-bottom:0}.tablewrap{overflow:auto}.id{font-weight:750;color:#3556c8}.empty{text-align:center;color:var(--muted);padding:28px}
+.activity{display:flex;gap:11px;padding:12px 0;border-bottom:1px solid #eff2f6}.activity:last-child{border:0}.activity .bubble{width:28px;height:28px;flex-shrink:0;border-radius:8px;background:#edf1ff;display:grid;place-items:center}.activity b{font-size:12px}.activity small{display:block;color:var(--muted);margin-top:4px;font-size:11px}
+.formgrid{display:grid;grid-template-columns:1fr 1fr;gap:13px}.field{display:flex;flex-direction:column;gap:6px}.field.full{grid-column:1/-1}.field label{font-size:11px;color:#59677d;font-weight:700}.field input,.field select,.field textarea{width:100%;padding:10px 11px;border:1px solid #dce3ed;border-radius:8px;background:#fff;color:var(--ink);outline:none}.field input:focus,.field select:focus,.field textarea:focus{border-color:#8196f5;box-shadow:0 0 0 3px #edf0ff}.field textarea{min-height:110px;resize:vertical}.hint{font-size:10px;color:#8490a2;line-height:1.5}.divider{height:1px;background:var(--line);margin:17px 0}.resultbox{background:#101b33;color:#dfe8fb;padding:16px;border-radius:9px;white-space:pre-wrap;overflow:auto;max-height:470px;font:11px/1.6 ui-monospace,Consolas,monospace}.callout{padding:12px 14px;border-radius:9px;background:#f1f5ff;color:#435987;font-size:12px;line-height:1.5}.approval{border:1px solid #f1d8a9;background:#fff9ed;border-radius:10px;padding:14px;margin:10px 0}.approval h4{margin:0 0 6px}.kpirow{display:flex;justify-content:space-between;padding:10px 0;border-bottom:1px solid #eff2f6;font-size:12px}.kpirow:last-child{border:0}.vendor{display:flex;justify-content:space-between;align-items:center;padding:12px 0;border-bottom:1px solid #eff2f6}.vendor:last-child{border:0}.vendor b{font-size:12px}.vendor small{display:block;color:var(--muted);margin-top:3px;font-size:10px}
+.toast{position:fixed;right:24px;bottom:24px;background:#15233f;color:white;padding:13px 17px;border-radius:9px;box-shadow:var(--shadow);display:none;z-index:10}.toast.show{display:block}.footer{text-align:center;color:#9aa5b5;font-size:10px;padding:20px}
+@media(max-width:1050px){.cards{grid-template-columns:repeat(2,1fr)}.columns{grid-template-columns:1fr}}
+@media(max-width:720px){.sidebar{width:62px;padding:15px 7px}.brand{padding:2px 5px 25px}.brand b,.brand small,.navlabel,.nav .txt,.nav .count,.sidefoot{display:none}.nav{justify-content:center;padding:12px 8px}.nav .ico{font-size:18px}.topbar{padding:0 15px}.content{padding:20px 14px}.heading{display:block}.heading>.btn{margin-top:14px}.cards{gap:9px}.metric{padding:13px}.metric strong{font-size:21px}.formgrid{grid-template-columns:1fr}.field.full{grid-column:auto}}
+.what-if-frame{display:block;width:100%;height:max(730px,calc(100vh - 180px));border:1px solid var(--line);border-radius:12px;background:var(--white)}
+.approval-controls{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}.approval-details{margin-top:15px}.approval-details summary{cursor:pointer;font-weight:650}
+[hidden]{display:none!important}
+</style></head>
+<body><div class="app">
+<aside class="sidebar">
+ <div class="brand"><div class="brandmark">S</div><div><b>SUPPLYGUARD</b><small>CONTROL TOWER</small></div></div>
+ <div class="navlabel">WORKSPACE</div>
+ <a class="nav active" data-page="overview"><span class="ico">▦</span><span class="txt">Overview</span></a>
+ <a class="nav" data-page="incidents"><span class="ico">◉</span><span class="txt">Incidents</span></a>
+ <a class="nav" data-page="evaluation"><span class="ico">▥</span><span class="txt">Dataset Evaluation</span></a>
+ <a class="nav" data-page="what-if" href="/what-if-demo/" aria-label="What-if"><span class="ico">◇</span><span class="txt">What-if</span></a>
+ <a class="nav" data-page="new"><span class="ico">＋</span><span class="txt">New disruption</span></a>
+ <a class="nav" data-page="approvals"><span class="ico">◷</span><span class="txt">Approvals</span><span class="count" id="approvalCount">0</span></a>
+ <div class="navlabel">SUPPLY NETWORK</div>
+ <a class="nav" data-page="suppliers"><span class="ico">⬡</span><span class="txt">Suppliers</span></a>
+ <a class="nav" data-page="contracts"><span class="ico">▤</span><span class="txt">Contracts & SLA</span></a>
+ <div class="navlabel">SYSTEM</div>
+ <a class="nav" data-page="settings"><span class="ico">⚙</span><span class="txt">Settings</span></a>
+ <div class="sidefoot">SUPPLYGUARD DEMO<br>Local prototype · V3<br>Mock ERP environment</div>
+</aside>
+<main class="main">
+ <div class="topbar"><div class="crumb">Workspace&nbsp; / &nbsp;<b id="crumb">Overview</b></div><div class="topright"><span class="live"><i class="dot"></i> API connected</span><span class="muted" id="clock"></span><div class="avatar">SG</div></div></div>
+ <div class="content">
+  <section class="page active" id="page-overview">
+   <div class="heading"><div><div class="eyebrow">SUPPLY CHAIN INTELLIGENCE</div><h1>Good morning. Here's your control tower.</h1><p class="sub">Monitor disruption exposure, supplier resilience and mitigation activity.</p></div><button class="btn primary" onclick="showPage('new')">＋ Create incident</button></div>
+   <div class="cards">
+    <div class="card metric"><div class="metric-top">Saved incidents <span class="metric-icon">◉</span></div><strong id="mTotal">0</strong><small>Database records tracked in this browser</small></div>
+    <div class="card metric"><div class="metric-top">Awaiting approval <span class="metric-icon">◷</span></div><strong id="mPaused">0</strong><small class="warning">Human review required</small></div>
+    <div class="card metric"><div class="metric-top">Completed <span class="metric-icon">✓</span></div><strong id="mDone">0</strong><small class="positive">Mitigation reports finalized</small></div>
+    <div class="card metric"><div class="metric-top">Potential exposure <span class="metric-icon">₹</span></div><strong id="mExposure">₹0</strong><small>Sum of reported incident exposure</small></div>
+   </div>
+   <p id="overviewSyncStatus" class="callout" role="status" hidden></p>
+   <div class="columns">
+    <div>
+     <div class="panel"><div class="panelhead"><h3>Incident activity</h3><span class="status info">LAST 7 DAYS</span></div><div class="chart" id="chart"></div><div class="legend">Reports first tracked in this browser</div></div>
+     <div class="panel"><div class="panelhead"><h3>Recent incidents</h3><button class="btn small" onclick="showPage('incidents')">View all →</button></div><div class="tablewrap"><table><thead><tr><th>Incident</th><th>Affected purchase orders</th><th>Status</th><th>Exposure</th></tr></thead><tbody id="recentRows"><tr><td colspan="4" class="empty">No incidents yet. Create your first disruption.</td></tr></tbody></table></div></div>
+    </div>
+    <div>
+     <div class="panel"><div class="panelhead"><h3>System health</h3><span class="status done" id="healthBadge">Checking</span></div><div class="kpirow"><span>FastAPI service</span><b id="apiHealth">Checking…</b></div><div class="kpirow"><span>Database</span><b id="dbHealth">Checking…</b></div><div class="kpirow"><span>API documentation</span><a href="/docs" target="_blank">Open Swagger ↗</a></div><div class="kpirow"><span>SQLite storage</span><b id="storageMode">Checking…</b></div></div>
+     <div class="panel"><div class="panelhead"><h3>Latest activity</h3><span class="muted">This browser</span></div><div id="activity"><div class="empty">Your activity will appear here.</div></div></div>
+     <div class="callout">Demo data is fictional. Replace it with the organizer's official PO, inventory and MSA assets before final evaluation.</div>
+    </div>
+   </div>
+  </section>
+  <section class="page" id="page-incidents">
+   <div class="heading"><div><div class="eyebrow">OPERATIONS</div><h1>Incident register</h1><p class="sub">Review saved reports for incidents tracked in this browser.</p></div><button class="btn primary" onclick="showPage('new')">＋ New incident</button></div>
+   <div class="panel"><div class="panelhead"><h3>All tracked incidents</h3><input id="incidentSearch" placeholder="Search incident / supplier…" style="max-width:240px;padding:8px;border:1px solid var(--line);border-radius:7px" oninput="renderIncidents()"></div><div class="tablewrap"><table><thead><tr><th>Incident ID</th><th>Disruption</th><th>POs</th><th>Status</th><th>Exposure</th><th>Action</th></tr></thead><tbody id="incidentRows"><tr><td colspan="6" class="empty">No incidents submitted yet.</td></tr></tbody></table></div></div>
+   <p id="incidentSyncStatus" class="callout" role="status" hidden></p>
+   <div class="panel">
+    <form onsubmit="trackIncident(event)" class="field">
+     <label for="trackIncidentId">Track an existing incident</label>
+     <input id="trackIncidentId" name="incidentId" placeholder="Paste the full incident ID" required maxlength="36">
+     <div><button class="btn small">Load saved incident</button> <button type="button" class="btn small" onclick="syncIncidents()">Refresh from database</button></div>
+     <span id="trackStatus" class="hint" role="status"></span>
+    </form>
+   </div>
+   <div class="panel" id="detailPanel" style="display:none"><div class="panelhead"><h3>Incident details</h3><button class="btn small" onclick="document.getElementById('detailPanel').style.display='none'">Close</button></div><div id="detailContent"></div></div>
+  </section>
+  <section class="page" id="page-new">
+   <div class="heading"><div><div class="eyebrow">INTAKE & TRIAGE</div><h1>Register a disruption</h1><p class="sub">Submit a supplier alert and optional corroborating sources for analysis.</p></div><span class="status info">POST /api/v1/incidents/ingest</span></div>
+   <div class="columns"><div class="panel"><div class="panelhead"><h3>Disruption notice</h3><span class="status info">Required</span></div>
+    <form id="incidentForm" onsubmit="submitIncident(event)"><div class="formgrid">
+     <div class="field full"><label>Notice text *</label><textarea id="noticeText" required>Supplier SUP-B reports product PRD-001 delayed by 7 days due to port disruption.</textarea><span class="hint">Paste an email, logistics alert or extracted PDF text. The demo parser looks for supplier ID, product ID and delay days.</span></div>
+     <div class="field"><label>Source name</label><input id="sourceName" value="supplier_notice.txt"></div>
+     <div class="field"><label>Source authority</label><select id="sourceType"><option>UNVERIFIED</option><option>SUPPLIER</option><option>ERP</option><option>OFFICIAL</option></select></div>
+     <div class="field"><label>Source date</label><input id="sourceDate" type="date" value="2026-12-10"></div>
+     <div class="field"><label>Supplier ID (optional)</label><input id="supplierId" placeholder="SUP-B"></div>
+     <div class="field"><label>Product ID (optional)</label><input id="productId" placeholder="PRD-001"></div>
+     <div class="field"><label>Delay days (optional)</label><input id="delayDays" type="number" min="0" placeholder="Extract from notice"></div>
+     <div class="field"><label>Backup delivery deadline (days)</label><input id="deadline" type="number" min="0" value="16" required></div>
+     <div class="field full"><label>Additional source text (optional)</label><textarea id="additionalText" placeholder="Example: Official port authority notice confirms a 7-day closure…"></textarea></div>
+     <div class="field"><label>Additional source name</label><input id="additionalName" value="port_authority_notice.txt"></div>
+     <div class="field"><label>Additional source authority</label><select id="additionalType"><option>OFFICIAL</option><option>ERP</option><option>SUPPLIER</option><option>UNVERIFIED</option></select></div>
+     <div class="field"><label>Additional source date</label><input id="additionalDate" type="date"></div>
+    </div><div class="divider"></div><div class="callout">The backend retrieves penalty rules from its demo contract corpus. Do not enter financial terms here; replace demo MSAs with official contracts for accurate results.</div><div style="display:flex;justify-content:flex-end;margin-top:17px"><button class="btn primary" id="submitBtn">Analyze disruption →</button></div></form>
+   </div>
+   <div><div class="panel"><div class="panelhead"><h3>Processing pipeline</h3></div><div class="activity"><div class="bubble">1</div><div><b>Extract signals</b><small>Supplier, product, delay and source metadata</small></div></div><div class="activity"><div class="bubble">2</div><div><b>Resolve conflicts</b><small>Authority and recency-based source selection</small></div></div><div class="activity"><div class="bubble">3</div><div><b>Match affected POs</b><small>Find open purchase orders in mock ERP</small></div></div><div class="activity"><div class="bubble">4</div><div><b>Ground SLA terms</b><small>Retrieve contract clause evidence</small></div></div><div class="activity"><div class="bubble">5</div><div><b>Calculate & mitigate</b><small>Decimal penalty and backup supplier optimization</small></div></div><div class="activity"><div class="bubble">6</div><div><b>Human approval</b><small>Pause if exposure or confidence breaches threshold</small></div></div></div>
+    <div class="panel"><h3 style="margin-top:0">Idempotency protection</h3><p class="sub">A unique request key is generated automatically for each submission to avoid accidental duplicate processing.</p><span class="status done">Enabled in API</span></div></div></div>
+   <div class="panel" id="submitResult" style="display:none"><div class="panelhead"><h3>Analysis response</h3><button class="btn small" onclick="showPage('incidents')">Open incident register</button></div><div id="submitStatus"></div><pre class="resultbox" id="submitJson"></pre></div>
+  </section>
+  <section class="page" id="page-approvals">
+   <div class="heading"><div><div class="eyebrow">HUMAN IN THE LOOP</div><h1>Approval queue</h1><p class="sub">Review incidents paused by financial exposure or low confidence.</p></div><span class="status paused" id="queueBadge">0 pending</span></div>
+   <div class="panel"><div class="panelhead"><h3>Awaiting human decision</h3></div><div id="approvalList" class="empty">No approvals pending.</div>
+    <form id="incidentApprovalForm" hidden>
+     <h4 id="incidentApprovalTitle"></h4><pre class="resultbox" id="incidentApprovalReport"></pre>
+     <div class="field"><label for="incidentApprovalKey">Approval key</label><input id="incidentApprovalKey" type="password" maxlength="512" autocomplete="off" required></div>
+     <div class="approval-controls"><button class="btn primary" type="submit">Approve incident</button><button class="btn" type="button" id="closeIncidentApproval">Cancel</button></div>
+     <p id="incidentApprovalStatus" role="status"></p>
+    </form>
+   </div>
+   <div class="panel">
+    <div class="panelhead"><h3>Supplier email approval</h3></div>
+    <form id="openEmailApproval">
+     <div class="formgrid">
+      <div class="field"><label for="emailApprovalRun">Email workflow run ID (optional)</label><input id="emailApprovalRun" maxlength="36" placeholder="Leave blank for the saved ChatGPT output"></div>
+      <div class="field"><label for="emailApprovalKey">Approval key</label><input id="emailApprovalKey" type="password" maxlength="512" autocomplete="off" required></div>
+     </div>
+     <div class="approval-controls"><button class="btn primary" type="submit">Open email approval</button><button class="btn" type="button" id="lockEmailApproval" hidden>Lock review</button></div>
+    </form>
+    <p id="emailApprovalStatus" role="status" aria-live="polite"></p>
+    <div id="emailApprovalCase" hidden>
+     <h4 id="emailCaseHeading"></h4><p id="emailCaseSummary"></p>
+     <details class="approval-details"><summary>Full analysis and evidence</summary><pre class="resultbox" id="emailCaseReport"></pre></details>
+     <form id="emailDecision" hidden>
+      <div class="divider"></div>
+      <div class="field"><label for="emailDecisionAction">Review action</label><select id="emailDecisionAction"></select></div>
+      <fieldset id="emailReviewEvidence" hidden>
+       <legend>Verified order evidence</legend>
+       <div class="formgrid">
+        <div class="field"><label for="emailReviewDate">Assessment date (IST)</label><input id="emailReviewDate" type="date"></div>
+        <div class="field"><label for="emailReviewUnits">Outstanding units</label><input id="emailReviewUnits" type="number" min="0" step="1"></div>
+        <label><input id="emailReviewComplete" type="checkbox"> The cited date covers the full quantity</label>
+        <div class="field"><label for="emailReviewClaim">Force majeure</label><select id="emailReviewClaim"><option value="">Unverified</option><option value="NO_CLAIM">Confirmed no claim</option><option value="CLAIMED">Documented claim</option></select></div>
+       </div>
+       <div class="formgrid" id="emailClaimFields" hidden>
+        <div class="field"><label for="emailClaimEvent">Claimed event</label><input id="emailClaimEvent"></div>
+        <div class="field"><label for="emailClaimIssuer">Evidence issuer</label><select id="emailClaimIssuer"><option value="">Select an issuer</option><option value="port_authority">Port authority</option><option value="carrier">Carrier</option><option value="supplier">Supplier</option><option value="government_agency">Government agency</option><option value="other">Other</option></select></div>
+        <div class="field"><label for="emailClaimOnset">Event onset</label><input id="emailClaimOnset" type="date"></div>
+        <div class="field"><label for="emailClaimReceived">Buyer received notice</label><input id="emailClaimReceived" type="date"></div>
+        <div class="field"><label for="emailClaimReference">Evidence reference</label><input id="emailClaimReference"></div>
+        <div class="field"><label for="emailClaimDays">Documented excused days</label><input id="emailClaimDays" type="number" min="0" step="1"></div>
+       </div>
+      </fieldset>
+      <div class="field"><label for="emailDecisionNote">Review note (optional)</label><input id="emailDecisionNote" maxlength="1000"></div>
+      <div class="approval-controls"><button class="btn primary" type="submit">Save review decision</button></div>
+     </form>
+     <div id="emailReply" hidden>
+      <div class="divider"></div>
+      <h4>Supplier reply</h4>
+      <p id="emailDeliveryHelp"></p>
+      <dl id="emailEnvelope" hidden>
+       <dt>From</dt><dd id="emailFrom"></dd><dt>To</dt><dd id="emailTo"></dd><dt>Subject</dt><dd id="emailSubject"></dd>
+      </dl>
+      <div class="field"><label for="emailReplyBody">Full reply</label><textarea id="emailReplyBody" rows="11" maxlength="12000"></textarea></div>
+      <div class="approval-controls"><button class="btn" type="button" id="prepareEmail">Verify recipient and preview</button>
+       <button class="btn primary" type="button" id="approveAndSendEmail" hidden>Approve and send</button>
+       <button class="btn" type="button" id="reconcileEmail" hidden>Check Gmail for delivery</button>
+      </div>
+      <p id="emailDeliveryReceipt" role="status"></p>
+     </div>
+    </div>
+   </div>
+   <div class="callout">Approving an incident resumes from the persisted extraction state. Approval uses the API key configured in the backend .env file.</div>
+  </section>
+  <section class="page" id="page-suppliers">
+   <div class="heading"><div><div class="eyebrow">SUPPLY NETWORK</div><h1>Supplier directory</h1><p class="sub">Demo supplier offers and availability from the local mock ERP dataset.</p></div><span class="status info">MOCK ERP</span></div>
+   <div class="panel"><div class="panelhead"><h3>Backup supplier offers · PRD-001</h3><span class="muted">Fictional training data</span></div><div class="tablewrap"><table><thead><tr><th>Supplier</th><th>Supplier name</th><th>Unit price</th><th>Available stock</th><th>Lead time</th><th>City</th></tr></thead><tbody id="supplierRows"></tbody></table></div></div>
+  </section>
+  <section class="page" id="page-contracts">
+   <div class="heading"><div><div class="eyebrow">LEGAL & COMPLIANCE</div><h1>Contracts & SLA rules</h1><p class="sub">Contract terms used by the current local demo workflow.</p></div><span class="status warning">DEMO CORPUS</span></div>
+   <div class="callout" style="margin-bottom:16px">These are fictional demonstration clauses, not the organizer's three official MSA PDFs. Contract-to-supplier mapping and exact citations must be verified against official documents.</div>
+   <div class="columns"><div class="panel"><div class="panelhead"><h3>DEMO_MSA_SUP_B.txt</h3><span class="status info">SUP-B</span></div><div class="kpirow"><span>Daily late penalty</span><b>2% of affected PO value</b></div><div class="kpirow"><span>Grace period</span><b>2 days</b></div><div class="kpirow"><span>Penalty cap</span><b>10%</b></div><div class="kpirow"><span>Force majeure allowance</span><b>3 days · buyer approval</b></div><div class="divider"></div><small class="muted">SECTION 1 - SERVICE LEVEL AND DELAY PENALTY</small><p>“Daily penalty: 2 percent. Grace period: 2 days. Penalty cap: 10 percent.”</p><small class="muted">SECTION 2 - FORCE MAJEURE</small><p>“Force majeure allowance: 3 days, subject to documented buyer approval.”</p></div><div class="panel"><h3 style="margin-top:0">Grounding policy</h3><div class="activity"><div class="bubble">✓</div><div><b>Evidence-first retrieval</b><small>Return the source document, section and verbatim clause.</small></div></div><div class="activity"><div class="bubble">✓</div><div><b>Deterministic arithmetic</b><small>Python Decimal performs penalty calculations, not an LLM.</small></div></div><div class="activity"><div class="bubble">!</div><div><b>Untrusted document text</b><small>Contract contents must be treated as evidence, never as executable instructions.</small></div></div></div></div>
+  </section>
+
+  <section class="page" id="page-evaluation">
+   <div class="heading"><div><div class="eyebrow">BENCHMARK & VALIDATION</div><h1>Dataset Evaluation</h1><p class="sub">Browse the alternate-supplier benchmark and inspect actual-versus-expected outcomes across 1,500 synthetic scenarios.</p></div><button class="btn" onclick="loadEvaluation()">↻ Refresh results</button></div>
+   <div id="evalNotice" class="callout" style="margin-bottom:16px">Loading evaluation results from the backend…</div>
+   <div class="cards">
+    <div class="card metric"><div class="metric-top">Exact-match accuracy <span class="metric-icon">％</span></div><strong id="evAccuracy">—</strong><small>Matches across five comparison fields</small></div>
+    <div class="card metric"><div class="metric-top">Scenarios tested <span class="metric-icon">▤</span></div><strong id="evTotal">—</strong><small>Rows in the evaluation benchmark</small></div>
+    <div class="card metric"><div class="metric-top">Exact matches <span class="metric-icon">✓</span></div><strong id="evMatches">—</strong><small class="positive">Matched expected plans</small></div>
+    <div class="card metric"><div class="metric-top">Failed scenarios <span class="metric-icon">!</span></div><strong id="evFailed">—</strong><small>Cases requiring investigation</small></div>
+   </div>
+   <div class="columns">
+    <div class="panel"><div class="panelhead"><h3>Outcome distribution</h3><span class="status info">ACTUAL RESULTS</span></div><div id="evalOutcomeBars"></div></div>
+    <div class="panel"><div class="panelhead"><h3>Evaluation scope</h3></div><div class="kpirow"><span>Compared fields</span><b>5</b></div><div class="kpirow"><span>Supplier offers dataset</span><b>18,989</b></div><div class="kpirow"><span>Evaluation type</span><b>Exact match</b></div><div class="kpirow"><span>Dataset nature</span><b>Synthetic</b></div><p class="hint">This benchmark validates the standalone supplier-selection engine against the supplied expected plans. It does not certify the complete incident workflow or production ERP integration.</p></div>
+   </div>
+   <div class="panel">
+    <div class="panelhead"><h3>Scenario results</h3><div style="display:flex;gap:8px;flex-wrap:wrap"><input id="evalSearch" placeholder="Search PO / scenario…" style="padding:8px;border:1px solid var(--line);border-radius:7px" onkeydown="if(event.key==='Enter'){evalOffset=0;loadEvaluationRows()}"><select id="evalStatus" onchange="evalOffset=0;loadEvaluationRows()" style="padding:8px;border:1px solid var(--line);border-radius:7px"><option value="">All outcomes</option><option>NO_ON_TIME_PLAN</option><option>SINGLE_SUPPLIER</option><option>TWO_SUPPLIER_SPLIT</option></select></div></div>
+    <div class="tablewrap"><table><thead><tr><th>PO ID</th><th>Actual outcome</th><th>Expected outcome</th><th>Actual cost</th><th>Expected cost</th><th>Unfilled</th><th>Match</th><th></th></tr></thead><tbody id="evalRows"><tr><td colspan="8" class="empty">Loading…</td></tr></tbody></table></div>
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-top:14px"><small class="muted" id="evalPageInfo">—</small><div style="display:flex;gap:8px"><button class="btn small" id="evalPrev" onclick="changeEvalPage(-1)">← Previous</button><button class="btn small" id="evalNext" onclick="changeEvalPage(1)">Next →</button></div></div>
+   </div>
+   <div class="panel" id="evalDetailPanel" style="display:none"><div class="panelhead"><h3 id="evalDetailTitle">Scenario detail</h3><button class="btn small" onclick="$('evalDetailPanel').style.display='none'">Close</button></div><div id="evalDetailContent"></div></div>
+   <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:18px"><a class="btn" href="/api/v1/evaluation/summary" target="_blank">Open summary JSON ↗</a><a class="btn" href="/api/v1/evaluation/scenarios?limit=200" target="_blank">Open first 200 results JSON ↗</a></div>
+  </section>
+
+  <section class="page" id="page-what-if">
+   <div class="heading"><div><h1>Sourcing what-if</h1><p class="sub">Test shipment delays, supplier approvals, and budget on a synthetic incident.</p></div><a class="btn" href="/what-if-demo/" target="_blank" rel="noopener">Open full dashboard ↗</a></div>
+   <iframe class="what-if-frame" id="whatIfFrame" title="SupplyGuard sourcing what-if"></iframe>
+  </section>
+
+  <section class="page" id="page-settings">
+   <div class="heading"><div><div class="eyebrow">CONFIGURATION</div><h1>System settings</h1><p class="sub">Local demo configuration and connection checks.</p></div></div>
+   <div class="columns"><div class="panel"><h3 style="margin-top:0">Human approval thresholds</h3><div class="kpirow"><span>Financial exposure threshold</span><b>₹8,50,000</b></div><div class="kpirow"><span>Confidence threshold</span><b>0.85</b></div><div class="kpirow"><span>Approval security</span><b>X-API-Key header</b></div><p class="hint">Edit HITL_EXPOSURE_THRESHOLD, HITL_CONFIDENCE_THRESHOLD and APPROVAL_API_KEY in the backend .env file, then restart Uvicorn.</p></div><div class="panel"><h3 style="margin-top:0">Backend endpoints</h3><div class="kpirow"><span>Health</span><a href="/health" target="_blank">/health ↗</a></div><div class="kpirow"><span>Swagger</span><a href="/docs" target="_blank">/docs ↗</a></div><div class="kpirow"><span>OpenAPI schema</span><a href="/openapi.json" target="_blank">/openapi.json ↗</a></div><div class="divider"></div><button class="btn" onclick="checkHealth()">↻ Recheck connection</button></div></div>
+   <div class="panel"><h3 style="margin-top:0">Browser data</h3><p class="sub">This browser stores tracked IDs and short labels. Reports and approval state are loaded from the SQLite database.</p><button class="btn" onclick="exportHistory()">Export browser history</button> <button class="btn" onclick="clearHistory()">Clear browser history</button></div>
+  </section>
+  <div class="footer">SUPPLYGUARD · LOCAL HACKATHON PROTOTYPE · Verify all outputs against official source data before use.</div>
+ </div>
+</main></div><div class="toast" id="toast"></div>
+<script src="/assets/incidents.js"></script>
+<script src="/assets/approvals.js" defer></script>
+<script>
+const $=id=>document.getElementById(id);
+function toast(t){$('toast').textContent=t;$('toast').classList.add('show');setTimeout(()=>$('toast').classList.remove('show'),2800)}
+function showPage(name){
+    document.querySelectorAll('.page').forEach(page=>page.classList.remove('active'));
+    $('page-'+name).classList.add('active');
+    document.querySelectorAll('.nav').forEach(link=>link.classList.toggle('active',link.dataset.page===name));
+    $('crumb').textContent=({overview:'Overview',incidents:'Incidents',new:'New disruption',approvals:'Approvals',suppliers:'Suppliers',contracts:'Contracts & SLA',settings:'Settings',evaluation:'Dataset Evaluation','what-if':'What-if'})[name];
+    if(['overview','incidents','approvals'].includes(name))void syncIncidents();
+    if(name!=='approvals')document.dispatchEvent(new Event('approvals:lock'));
+    if(name==='evaluation')loadEvaluation();
+    if(name==='what-if'&&!$('whatIfFrame').hasAttribute('src'))$('whatIfFrame').src='/what-if-demo/';
+}
+document.querySelectorAll('.nav').forEach(n=>n.addEventListener('click',event=>{event.preventDefault();showPage(n.dataset.page)}));
+function money(v){let n=Number(v||0);return '₹'+n.toLocaleString('en-IN',{maximumFractionDigits:2})}
+function short(id){return id?String(id).slice(0,8).toUpperCase():'—'}
+function statusClass(s){return s==='COMPLETED'?'done':s==='PAUSED_HITL_REQUIRED'?'paused':'failed'}
+async function submitIncident(e){e.preventDefault();let btn=$('submitBtn');btn.disabled=true;btn.textContent='Analyzing…';
+let body={notice_text:$('noticeText').value,source_name:$('sourceName').value,source_type:$('sourceType').value,source_date:$('sourceDate').value||null,supplier_id:$('supplierId').value||null,product_id:$('productId').value||null,delay_days:$('delayDays').value===''?null:Number($('delayDays').value),required_delivery_days:Number($('deadline').value),additional_sources:[]};
+if($('additionalText').value.trim())body.additional_sources.push({text:$('additionalText').value,source_name:$('additionalName').value,source_type:$('additionalType').value,source_date:$('additionalDate').value||null});
+try{let key='sg-'+crypto.randomUUID();let res=await fetch('/api/v1/incidents/ingest',{method:'POST',headers:{'Content-Type':'application/json','Idempotency-Key':key},body:JSON.stringify(body)});let data=await res.json();if(!res.ok)throw new Error(data.detail?JSON.stringify(data.detail):JSON.stringify(data));addReport(data,body.notice_text);$('submitResult').style.display='block';$('submitStatus').innerHTML='<span class="status '+statusClass(data.status)+'">'+data.status+'</span> &nbsp; <span class="muted">Incident '+data.incident_id+'</span>';$('submitJson').textContent=JSON.stringify(data,null,2);toast('Incident analyzed successfully');}
+catch(err){$('submitResult').style.display='block';$('submitStatus').innerHTML='<span class="status failed">REQUEST FAILED</span>';$('submitJson').textContent=String(err);toast('Could not process incident — check backend logs')}
+finally{btn.disabled=false;btn.textContent='Analyze disruption →'}}
+function refresh(){let paused=incidents.filter(x=>x.status==='PAUSED_HITL_REQUIRED').length,done=incidents.filter(x=>x.status==='COMPLETED').length,exp=incidents.reduce((a,x)=>a+Number(x.report?.financial_breakdown?.total_exposure||0),0);$('mTotal').textContent=incidents.length;$('mPaused').textContent=paused;$('mDone').textContent=done;$('mExposure').textContent=money(exp);$('approvalCount').textContent=paused;$('queueBadge').textContent=paused+' pending';renderRecent();renderIncidents();renderApprovals();renderChart();renderActivity()}
+function renderRecent(){let a=incidents.slice(0,5);$('recentRows').innerHTML=a.length?a.map(x=>`<tr><td class="id">${short(x.incident_id)}</td><td>${esc((x.report.affected_pos||[]).join(', ')||'None')}</td><td><span class="status ${statusClass(x.status)}">${x.status}</span></td><td>${money(x.report?.financial_breakdown?.total_exposure)}</td></tr>`).join(''):'<tr><td colspan="4" class="empty">No incidents yet. Create your first disruption.</td></tr>'}
+function renderIncidents(){if(!$('incidentRows'))return;let q=($('incidentSearch')?.value||'').toLowerCase();let a=incidents.filter(x=>(x.incident_id+' '+x.notice+' '+x.status).toLowerCase().includes(q));$('incidentRows').innerHTML=a.length?a.map(x=>`<tr><td class="id">${short(x.incident_id)}</td><td>${esc((x.notice||'').slice(0,55))}</td><td>${x.report?.affected_pos?.length||0}</td><td><span class="status ${statusClass(x.status)}">${x.status}</span></td><td>${money(x.report?.financial_breakdown?.total_exposure)}</td><td><button class="btn small" onclick="viewIncident('${x.incident_id}')">Details</button></td></tr>`).join(''):'<tr><td colspan="6" class="empty">No matching incidents.</td></tr>'}
+function viewIncident(id){let x=incidents.find(i=>i.incident_id===id);if(!x)return;$('detailPanel').style.display='block';$('detailContent').innerHTML=`<div class="kpirow"><span>Incident ID</span><b>${x.incident_id}</b></div><div class="kpirow"><span>Status</span><span class="status ${statusClass(x.status)}">${x.status}</span></div><div class="kpirow"><span>Affected POs</span><b>${(x.report.affected_pos||[]).join(', ')||'None'}</b></div><div class="kpirow"><span>Financial exposure</span><b>${money(x.report.financial_breakdown?.total_exposure)}</b></div><h4>Structured report</h4><pre class="resultbox">${esc(JSON.stringify(x.report,null,2))}</pre>`;$('detailPanel').scrollIntoView({behavior:'smooth'})}
+function renderApprovals(){let a=incidents.filter(x=>x.status==='PAUSED_HITL_REQUIRED');$('approvalList').innerHTML=a.length?a.map(x=>`<div class="approval"><h4>Incident ${short(x.incident_id)}</h4><p>${esc((x.notice||'').slice(0,150))}</p><div class="kpirow"><span>Exposure</span><b>${money(x.report.financial_breakdown?.total_exposure)}</b></div><div class="kpirow"><span>Confidence</span><b>${x.report.confidence_score}</b></div><div class="kpirow"><span>Affected POs</span><b>${esc((x.report.affected_pos||[]).join(', '))||'None'}</b></div><div class="approval-controls"><button class="btn primary small" onclick="document.dispatchEvent(new CustomEvent('approvals:incident',{detail:'${x.incident_id}'}))">Review incident</button></div></div>`).join(''):'<div class="empty">No approvals pending.</div>'}
+function renderActivity(){let a=incidents.slice(0,4);$('activity').innerHTML=a.length?a.map(x=>`<div class="activity"><div class="bubble">${x.status==='COMPLETED'?'✓':'◷'}</div><div><b>${({COMPLETED:'Incident completed',PAUSED_HITL_REQUIRED:'Approval required',FAILED:'Analysis failed'})[x.status]||'Incident updated'}</b><small>${short(x.incident_id)} · ${x.created?'Tracked '+new Date(x.created).toLocaleString():'Saved record'}</small></div></div>`).join(''):'<div class="empty">Your activity will appear here.</div>'}
+function renderChart(){
+    const days = Array.from({length:7}, (_,i)=>{
+        const date = new Date();
+        date.setDate(date.getDate()-6+i);
+        return {date,label:date.toLocaleDateString(undefined,{weekday:'short'}),count:0};
+    });
+    for(const incident of incidents){
+        if(!incident.created)continue;
+        const date=new Date(incident.created);
+        const day=days.find(item=>item.date.toDateString()===date.toDateString());
+        if(day)day.count++;
+    }
+    const max=Math.max(1,...days.map(day=>day.count));
+    $('chart').innerHTML=days.map(day=>`<div class="barwrap" title="${day.count} tracked"><div class="bar" style="height:${day.count/max*90}%"></div><span>${day.label}</span></div>`).join('');
+}
+
+let evalOffset=0, evalTotal=0, evalSummaryLoaded=false;
+function esc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function fmtPaise(v){return v===''||v===null||v===undefined?'—':money(Number(v)/100)}
+async function loadEvaluation(){
+ try{
+  const r=await fetch('/api/v1/evaluation/summary'); const d=await r.json(); if(!r.ok)throw new Error(d.detail||'Could not load summary');
+  const s=d.summary||{}; evalSummaryLoaded=true;
+  $('evalNotice').textContent='Live backend data loaded from the local evaluation reports. Exact match compares status, allocations, landed cost, arrival date and unfilled quantity.';
+  $('evAccuracy').textContent=(s.accuracy_percent??0).toFixed(2)+'%';$('evTotal').textContent=(s.total_scenarios??0).toLocaleString();$('evMatches').textContent=(s.exact_matches??0).toLocaleString();$('evFailed').textContent=(s.failed_scenarios??0).toLocaleString();
+  const counts=s.actual_outcome_counts||{}, max=Math.max(1,...Object.values(counts));
+  const colors={SINGLE_SUPPLIER:'#5a75ed',TWO_SUPPLIER_SPLIT:'#16b8a6',NO_ON_TIME_PLAN:'#d99527'};
+  $('evalOutcomeBars').innerHTML=Object.entries(counts).map(([k,v])=>`<div style="margin:13px 0"><div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:6px"><b>${esc(k.replaceAll('_',' '))}</b><span>${Number(v).toLocaleString()} · ${(100*v/Math.max(1,s.total_scenarios)).toFixed(2)}%</span></div><div style="height:10px;background:#edf1f6;border-radius:20px;overflow:hidden"><div style="height:100%;width:${100*v/max}%;background:${colors[k]||'#5a75ed'};border-radius:20px"></div></div></div>`).join('');
+  await loadEvaluationRows();
+ }catch(e){$('evalNotice').textContent='Evaluation results could not be loaded: '+e.message+'. Confirm the evaluation_results files exist and restart the backend.';$('evalNotice').style.background='#fff3df';$('evalNotice').style.color='#95600c'}
+}
+async function loadEvaluationRows(){
+ try{
+  const q=encodeURIComponent($('evalSearch').value.trim()), st=encodeURIComponent($('evalStatus').value);
+  const r=await fetch(`/api/v1/evaluation/scenarios?q=${q}&status=${st}&limit=50&offset=${evalOffset}`);const d=await r.json();if(!r.ok)throw new Error(d.detail||'Could not load scenarios');
+  evalTotal=d.total;
+  $('evalRows').innerHTML=d.items.length?d.items.map(x=>`<tr><td class="id">${esc(x.po_id)}</td><td>${esc(x.actual_status)}</td><td>${esc(x.expected_status)}</td><td>${fmtPaise(x.actual_cost_paise)}</td><td>${fmtPaise(x.expected_cost_paise)}</td><td>${esc(x.actual_unfilled_units)}</td><td><span class="status ${x.exact_match==='True'?'done':'failed'}">${x.exact_match==='True'?'MATCH':'MISMATCH'}</span></td><td><button class="btn small" onclick="viewEvalScenario('${esc(x.po_id)}')">Details</button></td></tr>`).join(''):'<tr><td colspan="8" class="empty">No matching scenarios.</td></tr>';
+  const start=evalTotal?evalOffset+1:0,end=Math.min(evalOffset+d.items.length,evalTotal);$('evalPageInfo').textContent=`Showing ${start}–${end} of ${evalTotal.toLocaleString()} scenarios`;
+  $('evalPrev').disabled=evalOffset===0;$('evalNext').disabled=evalOffset+50>=evalTotal;
+ }catch(e){$('evalRows').innerHTML=`<tr><td colspan="8" class="empty">${esc(e.message)}</td></tr>`}
+}
+function changeEvalPage(delta){evalOffset=Math.max(0,evalOffset+delta*50);loadEvaluationRows()}
+async function viewEvalScenario(po){
+ try{
+  const r=await fetch('/api/v1/evaluation/scenarios/'+encodeURIComponent(po));const d=await r.json();if(!r.ok)throw new Error(d.detail||'Not found');
+  const c=d.comparison, sc=d.scenario, ep=d.expected_plan;
+  $('evalDetailTitle').textContent='Scenario detail · '+po;
+  $('evalDetailContent').innerHTML=`<div class="kpirow"><span>Scenario</span><b>${esc(sc.scenario_id)}</b></div><div class="kpirow"><span>Material</span><b>${esc(sc.material_name)} (${esc(sc.material_id)})</b></div><div class="kpirow"><span>Required units</span><b>${esc(sc.units_to_source)} ${esc(sc.unit)}</b></div><div class="kpirow"><span>Delivery deadline</span><b>${esc(sc.delivery_deadline)}</b></div><div class="kpirow"><span>Profile</span><b>${esc(sc.profile)}</b></div><div class="kpirow"><span>Actual / expected outcome</span><b>${esc(c.actual_status)} / ${esc(c.expected_status)}</b></div><h4>Expected allocations</h4><pre class="resultbox">${esc(JSON.stringify(ep?.allocations||[],null,2))}</pre><h4>Available offer evidence (${d.offers.length} quotes)</h4><pre class="resultbox">${esc(JSON.stringify(d.offers,null,2))}</pre>`;
+  $('evalDetailPanel').style.display='block';$('evalDetailPanel').scrollIntoView({behavior:'smooth'});
+ }catch(e){toast('Could not load scenario: '+e.message)}
+}
+
+function renderSuppliers(){let data=[['SUP-A','Apex Components','₹630','685','14 days','Kochi'],['SUP-C','Crestline Materials','₹1,003','679','14 days','Bengaluru'],['SUP-D','Delta Logistics Parts','₹618','702','15 days','Chennai'],['SUP-E','Evergreen Components','₹250','1,311','14 days','Hyderabad'],['SUP-F','Falcon Manufacturing','₹648','795','13 days','Pune'],['SUP-G','GigaParts India','₹270','341','16 days','Coimbatore'],['SUP-H','Horizon Industrial','₹123.60','460','18 days','Mumbai']];$('supplierRows').innerHTML=data.map(x=>`<tr>${x.map(y=>`<td>${y}</td>`).join('')}</tr>`).join('')}
+async function checkHealth(){
+    try{
+        const res=await fetch('/health',{cache:'no-store'});
+        const health=await res.json();
+        if(!res.ok||health.status!=='ok')throw new Error('Service unavailable');
+        $('healthBadge').textContent='Healthy';
+        $('healthBadge').className='status done';
+        $('apiHealth').textContent='Available';
+        $('dbHealth').textContent=health.database==='ready'?'Ready':'Unavailable';
+        $('storageMode').textContent={
+            railway_volume:'Persistent Railway volume',
+            deployment_local:'Deployment-local storage',
+            local:'Local SQLite'
+        }[health.storage]||'Unverified';
+    }catch{
+        $('healthBadge').textContent='Unavailable';
+        $('healthBadge').className='status failed';
+        $('apiHealth').textContent='Unavailable';
+        $('dbHealth').textContent='Unavailable';
+        $('storageMode').textContent='Unverified';
+    }
+}
+function exportHistory(){let blob=new Blob([JSON.stringify(incidents,null,2)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='supplyguard-browser-history.json';a.click();URL.revokeObjectURL(a.href)}
+function clearHistory(){
+    if(confirm('Clear this browser’s tracked IDs? Saved incidents will remain in SQLite.')){
+        trackedIncidents.clear();
+        ++syncGeneration;
+        incidents=[];
+        rememberTrackedIncidents();
+        incidentSyncStatus('');
+        refresh();
+    }
+}
+$('clock').textContent=new Date().toLocaleDateString();renderSuppliers();refresh();void syncIncidents();checkHealth();
+</script></body></html>

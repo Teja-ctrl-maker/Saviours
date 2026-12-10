@@ -1,0 +1,8 @@
+supplier_id,supplier_name,product_id,unit_price_inr,available_stock,lead_time_days
+SUP-A,Apex Components,PRD-001,630,685,14
+SUP-C,Crestline Materials,PRD-001,1003,679,14
+SUP-D,Delta Logistics Parts,PRD-001,618,702,15
+SUP-E,Evergreen Components,PRD-001,250,1311,14
+SUP-F,Falcon Manufacturing,PRD-001,648,795,13
+SUP-G,GigaParts India,PRD-001,270,341,16
+SUP-H,Horizon Industrial,PRD-001,123.60,460,18

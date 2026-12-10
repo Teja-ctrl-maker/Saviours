@@ -1,0 +1,83 @@
+{
+  "notices": [
+    {
+      "notice_id": "SG-74105218-N1",
+      "path": "notice_1.txt"
+    },
+    {
+      "notice_id": "SG-74105218-N2",
+      "path": "notice_2.pdf"
+    }
+  ],
+  "purchase_orders": [
+    {
+      "po_id": "SG-74105218-P4945-X",
+      "status": "OPEN",
+      "item_id": "SKU-4106",
+      "item_description": "valve trims",
+      "quantity": 43,
+      "order_value": "580000.00",
+      "currency": "INR",
+      "site": "South Larch",
+      "route": "Granite Reach bypass",
+      "destination_id": "DST-5916",
+      "msa_id": "CEDAR",
+      "msa_version": "1.0",
+      "accepted_on": "2032-01-07",
+      "promised_arrival": "2032-01-21",
+      "backup_deadline": "2032-01-22"
+    },
+    {
+      "po_id": "SG-74105218-P4572-1",
+      "status": "OPEN",
+      "item_id": "SKU-4106",
+      "item_description": "valve trims",
+      "quantity": 43,
+      "order_value": "580000.00",
+      "currency": "INR",
+      "site": "South Larch",
+      "route": "Granite Reach",
+      "destination_id": "DST-5916",
+      "msa_id": "CEDAR",
+      "msa_version": "1.0",
+      "accepted_on": "2032-01-07",
+      "promised_arrival": "2032-01-21",
+      "backup_deadline": "2032-01-22"
+    },
+    {
+      "po_id": "SG-74105218-P7394-Z",
+      "status": "OPEN",
+      "item_id": "SKU-4106-ALT",
+      "item_description": "auxiliary fasteners",
+      "quantity": 43,
+      "order_value": "580000.00",
+      "currency": "INR",
+      "site": "South Larch",
+      "route": "Granite Reach",
+      "destination_id": "DST-5916",
+      "msa_id": "CEDAR",
+      "msa_version": "1.0",
+      "accepted_on": "2032-01-07",
+      "promised_arrival": "2032-01-21",
+      "backup_deadline": "2032-01-22"
+    },
+    {
+      "po_id": "SG-74105218-P2980-Y",
+      "status": "CLOSED",
+      "item_id": "SKU-4106",
+      "item_description": "valve trims",
+      "quantity": 43,
+      "order_value": "580000.00",
+      "currency": "INR",
+      "site": "South Larch",
+      "route": "Granite Reach",
+      "destination_id": "DST-5916",
+      "msa_id": "CEDAR",
+      "msa_version": "1.0",
+      "accepted_on": "2032-01-07",
+      "promised_arrival": "2032-01-21",
+      "backup_deadline": "2032-01-22"
+    }
+  ],
+  "erp_snapshot": "erp.json"
+}

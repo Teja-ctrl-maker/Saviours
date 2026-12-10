@@ -1,0 +1,156 @@
+import json,uuid
+import sqlite3
+import os
+from contextlib import asynccontextmanager
+from tempfile import TemporaryDirectory
+from fastapi import FastAPI,Header,HTTPException,Response
+from fastapi.responses import FileResponse,HTMLResponse
+from pathlib import Path
+from app.db import check_ready,init_db,get,get_reports,idem_get,idem_set
+from app.schemas import IncidentIn,ApprovalIn,IncidentLookup
+from app.config import database_storage
+from app.email_approvals import require_approval_key, router as email_approval_router
+from app.services import run
+from app.what_if_demo import router as what_if_demo_router
+from sourcing_demo.site import create_demo_app
+
+@asynccontextmanager
+async def lifespan(application: FastAPI):
+    init_db()
+    if os.environ.get("SUPPLYGUARD_DEMO_API_URL"):
+        yield
+        return
+    with TemporaryDirectory(prefix="supplyguard-what-if-") as directory:
+        demo = create_demo_app(Path(directory))
+        async with demo.router.lifespan_context(demo):
+            application.state.what_if_demo_api = demo
+            try:
+                yield
+            finally:
+                application.state.what_if_demo_api = None
+
+
+app=FastAPI(title="SupplyGuard",version="3.0.0",lifespan=lifespan)
+STATIC = Path(__file__).resolve().parents[1] / "static"
+app.include_router(what_if_demo_router)
+app.include_router(email_approval_router)
+@app.get("/",response_class=HTMLResponse,include_in_schema=False)
+def home():return (STATIC / "index.html").read_text(encoding="utf-8")
+@app.get("/assets/incidents.js", include_in_schema=False)
+def incident_tracking_script():
+    return FileResponse(STATIC / "incidents.js", media_type="text/javascript")
+@app.get("/assets/approvals.js", include_in_schema=False)
+def approval_script():
+    return FileResponse(STATIC / "approvals.js", media_type="text/javascript")
+@app.get("/health")
+def health():
+    try:
+        check_ready()
+    except sqlite3.Error as error:
+        raise HTTPException(503, "Incident database unavailable.") from error
+    return {"status":"ok","service":"SupplyGuard","version":app.version,"database":"ready",
+            "storage":database_storage()}
+@app.post("/api/v1/incidents/ingest")
+def ingest(payload:IncidentIn,idempotency_key:str=Header(...,alias="Idempotency-Key")):
+    old=idem_get(idempotency_key)
+    if old:
+        row=get(old)
+        if row:return json.loads(row["report"])
+    incident_id=str(uuid.uuid4());result=run(payload,incident_id);idem_set(idempotency_key,incident_id);return result
+@app.post("/api/v1/incidents/lookup")
+def lookup_incidents(payload: IncidentLookup, response: Response):
+    ids = list(dict.fromkeys(str(incident_id) for incident_id in payload.incident_ids))
+    try:
+        reports = get_reports(ids)
+    except sqlite3.Error as error:
+        raise HTTPException(503, "Incident database unavailable.") from error
+    response.headers["Cache-Control"] = "no-store"
+    return {"reports": reports}
+@app.get("/api/v1/incidents/{incident_id}")
+def status(incident_id:str):
+    row=get(incident_id)
+    if not row:raise HTTPException(404,"Incident not found")
+    return json.loads(row["report"])
+@app.post("/api/v1/incidents/{incident_id}/approve")
+def approve(incident_id:str,payload:ApprovalIn,x_api_key:str|None=Header(None,alias="X-API-Key")):
+    require_approval_key(x_api_key)
+    row=get(incident_id)
+    if not row:raise HTTPException(404,"Incident not found")
+    report=json.loads(row["report"])
+    if report["status"]!="PAUSED_HITL_REQUIRED":raise HTTPException(409,"Incident is not awaiting approval")
+    from app.schemas import IncidentIn
+    result=run(IncidentIn.model_validate(json.loads(row["request"])),incident_id,json.loads(row["facts"]),True)
+    return result
+
+
+# Dataset benchmark endpoints (standalone alternate-supplier engine)
+from fastapi import Query
+import csv as _csv
+
+EVAL_ROOT = Path(__file__).resolve().parents[1] / "SupplyGuard_Alternate_Suppliers"
+EVAL_DATA = EVAL_ROOT / "data" / "alternate_suppliers"
+EVAL_RESULTS = EVAL_ROOT / "evaluation_results"
+
+def _read_json(path):
+    if not path.exists():
+        raise HTTPException(404, f"Evaluation file not found: {path.name}. Run the dataset evaluation first.")
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except Exception as exc:
+        raise HTTPException(500, f"Could not read {path.name}: {exc}")
+
+def _read_jsonl(path):
+    if not path.exists():
+        raise HTTPException(404, f"Dataset file not found: {path.name}")
+    with path.open(encoding="utf-8") as stream:
+        return [json.loads(line) for line in stream if line.strip()]
+
+def _read_eval_rows():
+    path = EVAL_RESULTS / "all_results.csv"
+    if not path.exists():
+        raise HTTPException(404, "Evaluation results not found. Run evaluation/run_dataset_eval.py first.")
+    with path.open(encoding="utf-8-sig", newline="") as stream:
+        return list(_csv.DictReader(stream))
+
+@app.get("/api/v1/evaluation/summary")
+def evaluation_summary():
+    summary = _read_json(EVAL_RESULTS / "summary.json")
+    manifest_path = EVAL_DATA / "manifest.json"
+    manifest = _read_json(manifest_path) if manifest_path.exists() else {}
+    return {"summary": summary, "manifest": manifest}
+
+@app.get("/api/v1/evaluation/scenarios")
+def evaluation_scenarios(
+    q: str = Query(default="", max_length=100),
+    status_filter: str = Query(default="", alias="status", max_length=40),
+    limit: int = Query(default=50, ge=1, le=200),
+    offset: int = Query(default=0, ge=0)
+):
+    rows = _read_eval_rows()
+    query = q.strip().lower()
+    if query:
+        rows = [r for r in rows if query in " ".join(str(v) for v in r.values()).lower()]
+    if status_filter:
+        rows = [r for r in rows if r.get("actual_status") == status_filter]
+    total = len(rows)
+    return {"total": total, "limit": limit, "offset": offset, "items": rows[offset:offset+limit]}
+
+@app.get("/api/v1/evaluation/scenarios/{po_id}")
+def evaluation_scenario_detail(po_id: str):
+    rows = _read_eval_rows()
+    result = next((r for r in rows if r.get("po_id", "").upper() == po_id.upper()), None)
+    if result is None:
+        raise HTTPException(404, "PO scenario not found")
+    scenarios = _read_jsonl(EVAL_DATA / "scenarios.jsonl")
+    expected = _read_jsonl(EVAL_DATA / "expected_plans.jsonl")
+    offers = _read_jsonl(EVAL_DATA / "offers.jsonl")
+    scenario = next((s for s in scenarios if s["po_id"].upper() == po_id.upper()), None)
+    if scenario is None:
+        raise HTTPException(404, "Scenario source record not found")
+    sid = scenario["scenario_id"]
+    return {
+        "comparison": result,
+        "scenario": scenario,
+        "expected_plan": next((p for p in expected if p["scenario_id"] == sid), None),
+        "offers": [o for o in offers if o["scenario_id"] == sid]
+    }
