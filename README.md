@@ -2,9 +2,19 @@
 
 SupplyGuard is a supply-chain disruption review app. It extracts the supplier, product, and reported delay from a notice, matches open purchase orders (POs), calculates contract penalties, and looks for a backup supplier that can meet the deadline. The dashboard shows the recommendation, its supporting evidence, and whether a reviewer needs to approve it.
 
-The included purchase orders, contracts, ERP offers, and benchmark cases are **simulated**. The main dashboard accepts pasted notice text and uses a deterministic parser. The bundled **What-if** demo includes a synthetic PDF notice and lets you compare supplier delays, approved suppliers, and budgets. **Dataset Evaluation** displays precomputed results for 1,500 synthetic cases.
+The public release contains a fictional procurement fixture, a synthetic **What-if** demo, and a prepared alternate-supplier benchmark. Use sample data on the hosted dashboard. The main workflow creates a mitigation report for human review, while purchase decisions remain with the buyer.
 
 **[Open the live SupplyGuard V3 dashboard on Railway](https://saviours-private-production.up.railway.app/)** · [Service health](https://saviours-private-production.up.railway.app/health)
+
+## What you can do
+
+| Dashboard area | Input | Output |
+| --- | --- | --- |
+| **New disruption** | Pasted supplier email or other notice text, source metadata, and a backup delivery deadline | Affected POs, contract citation, penalty estimate, backup allocation, and review status |
+| **Incidents** | A previously tracked incident or its full ID | The saved analysis and current status from SQLite |
+| **Approvals** | A paused incident and a reviewer key | A completed incident using the previously extracted facts |
+| **What-if** | A bundled synthetic incident, delay assumptions, approved suppliers, and cost preferences | On-time coverage, supplier allocation, cost, and remaining shortage across scenarios |
+| **Dataset Evaluation** | A search, outcome filter, or PO ID | Precomputed supplier benchmark results and the offers behind each scenario |
 
 ## Run locally
 
@@ -38,6 +48,88 @@ docker run --rm -p 127.0.0.1:8000:8080 --mount source=supplyguard-data,target=/d
 
 The sample has a ₹79,500 penalty estimate for the original order path and a ₹3,65,280 total backup purchase cost. The backup costs less than the original orders, so its incremental cost and the report's total exposure are both ₹0. The report still pauses for approval because its confidence is 0.78, below the default threshold of 0.85.
 
+## How incident analysis works
+
+The HTML and JavaScript dashboard calls FastAPI over HTTP. Python handles notice extraction, purchase-order matching, sourcing, and contract arithmetic. The app reads the demo purchase orders and supplier offers from CSV files and stores incidents, submission keys, and audit events in SQLite.
+
+```mermaid
+flowchart TD
+    A[Pasted notice and optional supporting source] --> B[FastAPI validates the submission]
+    B --> C[Extract supplier, product and delay]
+    C --> D[Match open purchase orders]
+    D --> E[Calculate contract penalties]
+    D --> F[Compare eligible backup offers]
+    E --> G[Build mitigation report]
+    F --> G
+    G --> H{Exposure or confidence triggers review?}
+    H -->|Yes| I[Save paused incident to SQLite]
+    H -->|No| J[Save completed incident to SQLite]
+    I -->|Reviewer approves| J
+```
+
+1. **Accept and identify the submission.** The incident API requires an `Idempotency-Key`. Resubmitting the same key returns the stored report when available. Use a new key for a new incident.
+2. **Resolve the notice.** The parser extracts the supplier ID, product ID, and delay in days. Complete sources are ranked `OFFICIAL`, `ERP`, `SUPPLIER`, then `UNVERIFIED`, with newer dates breaking ties. Disagreement between sources is reported and lowers the confidence assigned to an authoritative source. Confidence is a rule-based score used for routing reviews.
+3. **Match POs and calculate penalties.** The app matches open orders by supplier and product. It applies the demonstration contract's daily rate, grace period, and penalty cap with Python `Decimal`, then includes the cited clause in the report.
+4. **Compare backup offers.** The dashboard uses the matching product's alternate offers with available stock and lead times within the entered deadline. The selector compares full-quantity plans using one supplier or a split across two suppliers. If demand cannot be fully covered, the dashboard recommends keeping the original order for review.
+5. **Build the report and decide whether to pause.** The report exposes the original order penalty, the gross backup purchase cost when available, the additional cost of switching, and the total exposure used for review. For a feasible switch, the main dashboard uses the incremental backup cost, floored at zero, as total exposure. With no feasible backup, it uses the original order penalty estimate. Missing supplier, product, or delay evidence yields a `FAILED` report with an explanation.
+
+The text parser uses explicit fields and formatting patterns. For the main dashboard, paste the text extracted from a PDF into the notice field. The bundled What-if scenario demonstrates analysis of a synthetic PDF alongside a text notice.
+
+### What-if sourcing
+
+Open [What-if](http://127.0.0.1:8000/what-if-demo/) with the local app running. The demo creates a temporary SQLite reference from its bundled synthetic fixture. It uses the saved baseline to compare changes such as a delayed backup shipment, a different set of approved suppliers, or a change in the premium you are willing to pay for an established supplier.
+
+The recommendation preserves the best achievable baseline coverage and minimizes the worst on-time shortage across the scenario set. For plans with the same coverage, it calculates the least cost and applies the configured budget for favoring stronger supplier relationships. The dashboard displays the committed landed cost, on-time units, and worst-case unfilled units so the consequences of a delay remain visible.
+
+## Alternate-supplier benchmark
+
+The benchmark pack contains **1,500 PO scenarios**, **18,989 offer rows**, and **1,500 expected plans** joined using `scenario_id`. Its three profiles contain 500 cases each and cover early warning, constrained stock, and urgent alerts. Offer observations, stock holds, plant coverage, freight, receipts, and arrival commitments are simulated for the exercise. Each scenario is evaluated independently of the other cases' supplier capacity.
+
+For each scenario, the reference selector checks material, plant, currency, supplier, confirmation, available units, quote and hold validity, and arrival by the original PO deadline. It then evaluates one- and two-supplier allocations for the remaining demand and minimizes landed cost using integer paise. Each selected offer contributes its unit price multiplied by allocated quantity plus its fixed freight. If complete on-time coverage is impossible, the result reports `NO_ON_TIME_PLAN` and the remaining shortage under the two-supplier limit.
+
+| Prepared benchmark result | Count |
+| --- | ---: |
+| Exact matches against the expected plans | 1,500 of 1,500 |
+| `SINGLE_SUPPLIER` | 325 |
+| `TWO_SUPPLIER_SPLIT` | 598 |
+| `NO_ON_TIME_PLAN` | 577 |
+
+Exact match compares plan status, supplier and quote allocations, landed cost, full arrival date, and unfilled units. The score describes this selector's agreement with the supplied synthetic answer key. Notice extraction, contract interpretation, and real-world supplier performance require their own validation.
+
+Open **Dataset Evaluation** and search for `PO-000004` to inspect a split, `PO-000064` for a single supplier, or `PO-000022` for a shortfall. The public dashboard reads its saved [summary](SupplyGuard_Alternate_Suppliers/evaluation_results/summary.json) and [case comparisons](SupplyGuard_Alternate_Suppliers/evaluation_results/all_results.csv). The public package includes the prepared inputs and results for inspection. Regeneration uses a separate evaluation workflow and original ERP inputs.
+
+## API quick reference
+
+| Method | Route | Purpose |
+| --- | --- | --- |
+| `GET` | `/health` | Check application readiness and the SQLite storage mode |
+| `POST` | `/api/v1/incidents/ingest` | Analyze a notice with an `Idempotency-Key` header |
+| `GET` | `/api/v1/incidents/{incident_id}` | Read a saved report by ID |
+| `POST` | `/api/v1/incidents/lookup` | Read tracked reports using a JSON array in `incident_ids` |
+| `POST` | `/api/v1/incidents/{incident_id}/approve` | Complete a paused incident with a valid `X-API-Key` |
+| `GET` | `/api/v1/evaluation/summary` | Read the benchmark summary and dataset manifest |
+| `GET` | `/api/v1/evaluation/scenarios` | Search with `q`, filter by `status`, and navigate with `limit` and `offset` |
+| `GET` | `/api/v1/evaluation/scenarios/{po_id}` | View the source scenario, its offers, and the expected plan |
+
+With the app running locally, submit the sample and retrieve its saved report from a second PowerShell window.
+
+```powershell
+$baseUrl = 'http://127.0.0.1:8000'
+$notice = @{
+    notice_text = 'Supplier SUP-B reports product PRD-001 delayed by 7 days due to port disruption.'
+    source_name = 'supplier_notice.txt'
+    source_type = 'UNVERIFIED'
+    source_date = '2026-12-10'
+    required_delivery_days = 16
+} | ConvertTo-Json
+
+$report = Invoke-RestMethod -Method Post -Uri "$baseUrl/api/v1/incidents/ingest" `
+    -Headers @{ 'Idempotency-Key' = ([guid]::NewGuid().ToString()) } `
+    -ContentType 'application/json' -Body $notice
+
+Invoke-RestMethod -Uri "$baseUrl/api/v1/incidents/$($report.incident_id)"
+```
+
 ## Database and Railway deployment
 
 The backend creates the incident tables on startup. Local runs use `supplyguard.db` by default. The browser tracks incident IDs, and SQLite stores the reports and approval status. What-if uses temporary SQLite files initialized from the synthetic fixture at each startup.
@@ -55,6 +147,16 @@ By default, incidents pause when exposure exceeds ₹8,50,000 or confidence fall
 Approval requires `APPROVAL_API_KEY`. For local development, copy [`.env.example`](.env.example) to `.env`, set the key, and add `--env-file .env` to the Uvicorn command. On Railway, set it as a service variable. Use the key in the dashboard's **Approvals** panel or as the `X-API-Key` request header.
 
 Gmail approval connects to a separate SupplyGuard email workflow service. Set `SUPPLYGUARD_EMAIL_WORKFLOW_API_URL` and `SUPPLYGUARD_EMAIL_WORKFLOW_API_KEY` to connect a service you operate. The included approval panel can open workflow runs and request authenticated review actions. A fresh clone starts with an empty incident database and no connected mailbox.
+
+## Troubleshooting
+
+| Symptom | Check |
+| --- | --- |
+| The report has no affected POs | Check the supplier and product IDs against the bundled purchase-order data and confirm the notice includes a delay. |
+| The report is absent from this browser's incident list | Enter its full incident ID under **Track an existing incident** to look it up in SQLite. |
+| Approval returns `401` or `503` | A `401` means the key was rejected. A `503` on incident approval means the approval key needs configuration. When running locally, restart Uvicorn with `--env-file .env` after setting it. |
+| Incidents disappear after a Railway redeploy | Check `/health` for `storage: railway_volume`, then confirm that any `DATABASE_PATH` override points inside the mounted directory. |
+| Dataset Evaluation fails to load | Check `/api/v1/evaluation/summary` and confirm the prepared JSON and CSV reports are present in `SupplyGuard_Alternate_Suppliers/evaluation_results/`. |
 
 ## Folder structure
 
