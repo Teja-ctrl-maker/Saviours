@@ -1,22 +1,26 @@
 # SupplyGuard V3
 
-SupplyGuard turns supplier disruption notices into incident reports. It matches notices to purchase orders, checks contract penalties, estimates alternate-supplier costs from ERP offers, and pauses cases that need human approval.
+SupplyGuard is a supply-chain disruption review app. It extracts the supplier, product, and reported delay from a notice, matches open purchase orders (POs), calculates contract penalties, and looks for a backup supplier that can meet the deadline. The dashboard shows the recommendation, its supporting evidence, and whether a reviewer needs to approve it.
 
-The included purchase orders, contracts, ERP offers, and benchmark cases are simulated. Use demonstration notices when trying the app.
+The included purchase orders, contracts, ERP offers, and benchmark cases are **simulated**. The main dashboard accepts pasted notice text and uses a deterministic parser. The bundled **What-if** demo includes a synthetic PDF notice and lets you compare supplier delays, approved suppliers, and budgets. **Dataset Evaluation** displays precomputed results for 1,500 synthetic cases.
 
 ## Run locally
 
-With Python 3.12 installed, run these commands from the repository root in PowerShell.
+With Git and Python 3.12 installed, run these commands in PowerShell.
 
 ```powershell
+git clone https://github.com/Teja-ctrl-maker/Saviours.git
+cd Saviours
 py -3.12 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 .\.venv\Scripts\python.exe -m uvicorn app.main:app --port 8000
 ```
 
-Open the [dashboard](http://127.0.0.1:8000/) or [API reference](http://127.0.0.1:8000/docs). Choose **New Disruption**, load a sample, and run the analysis. Open **Incidents** to review the saved report or track a report by its full incident ID. Open **What-if** to compare delivery delays, supplier approvals, and budgets on a synthetic scenario.
+Open the [dashboard](http://127.0.0.1:8000/), [API reference](http://127.0.0.1:8000/docs), or [health endpoint](http://127.0.0.1:8000/health).
 
-You can also run the dashboard with Docker and keep incident data on a named volume.
+### Docker
+
+Run these commands from the `Saviours` directory to keep incident data on a named Docker volume.
 
 ```powershell
 docker build -t supplyguard-v3 .
@@ -24,15 +28,29 @@ docker volume create supplyguard-data
 docker run --rm -p 127.0.0.1:8000:8080 --mount source=supplyguard-data,target=/data -e DATABASE_PATH=/data/supplyguard.db supplyguard-v3
 ```
 
-## Database and Railway
+## Try the sample incident
 
-The backend creates its SQLite tables at startup. The browser keeps track of report IDs and loads report details and approval status from SQLite. The What-if demo creates temporary SQLite files from the included fixture each time the app starts.
+1. Open **New disruption**. The form already contains a seven-day delay for `SUP-B` and `PRD-001`, with a 16-day backup deadline.
+2. Select **Analyze disruption**. The sample matches four open POs, including `PO-0001`, and recommends 1,311 units from `SUP-E` and 139 from `SUP-G`.
+3. Open **Incidents** to review the saved report. To retrieve it in another browser, enter its full ID under **Track an existing incident**.
 
-Deploy from the root `Dockerfile`. Set the Railway health check to `/health`, attach a volume, and verify that the health response reports `railway_volume` for storage. When Railway supplies the mount path, the app stores the database at `<mount-path>/supplyguard.db` by default. If you set `DATABASE_PATH`, point it inside the volume to retain reports across deployments.
+The sample has a ₹79,500 penalty estimate for the original order path and a ₹3,65,280 total backup purchase cost. The backup costs less than the original orders, so its incremental cost and the report's total exposure are both ₹0. The report still pauses for approval because its confidence is 0.78, below the default threshold of 0.85.
+
+## Database and Railway deployment
+
+The backend creates the incident tables on startup. Local runs use `supplyguard.db` by default. The browser tracks incident IDs, and SQLite stores the reports and approval status. What-if uses temporary SQLite files initialized from the synthetic fixture at each startup.
+
+1. Deploy from the root `Dockerfile`. The container listens on Railway's `PORT`.
+2. Attach a volume at a separate path such as `/data` and configure `/health` as the Railway health check. The app uses `RAILWAY_VOLUME_MOUNT_PATH` to put `supplyguard.db` on the volume. If you set `DATABASE_PATH`, keep it inside that mount.
+3. Confirm that `/health` reports `database: ready` and `storage: railway_volume`. Create a sample incident, redeploy, and reopen the same incident ID to check persistence.
+
+See the Railway guides for [volumes](https://docs.railway.com/volumes) and [health checks](https://docs.railway.com/deployments/healthchecks).
 
 ## Approvals and Gmail
 
-Incident approval requires `APPROVAL_API_KEY`. For local development, copy `.env.example` to `.env`, set your key, and add `--env-file .env` to the Uvicorn command. On Railway, set it as a service variable.
+By default, incidents pause when exposure exceeds ₹8,50,000 or confidence falls below 0.85. Configure those values with `HITL_EXPOSURE_THRESHOLD` and `HITL_CONFIDENCE_THRESHOLD`.
+
+Approval requires `APPROVAL_API_KEY`. For local development, copy [`.env.example`](.env.example) to `.env`, set the key, and add `--env-file .env` to the Uvicorn command. On Railway, set it as a service variable. Use the key in the dashboard's **Approvals** panel or as the `X-API-Key` request header.
 
 Gmail approval connects to a separate SupplyGuard email workflow service. Set `SUPPLYGUARD_EMAIL_WORKFLOW_API_URL` and `SUPPLYGUARD_EMAIL_WORKFLOW_API_KEY` to connect a service you operate. The included approval panel can open workflow runs and request authenticated review actions. A fresh clone starts with an empty incident database and no connected mailbox.
 
