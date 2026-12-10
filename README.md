@@ -189,22 +189,27 @@ Saviours/
 │   ├── main.py                        API and dashboard entry point
 │   ├── db.py                          Database setup and incident queries
 │   └── services.py                    Notice analysis, penalties, and backup selection
-├── static/                            Dashboard HTML and JavaScript
+├── static/                            Dashboard HTML, incident tracking, and approval UI
 ├── data/                              Simulated purchase orders and backup offers
 │   └── contracts/                     Demonstration supplier contract
-├── sourcing_demo/                     Interactive What-if demo
+├── sourcing_demo/                     What-if demo and PO-linked supplier reply workflow
 │   ├── site.py                        Demo entry point
 │   ├── backend/                       Scenario analysis and supplier-email workflow
 │   ├── frontend/sourcing_demo/         What-if dashboard assets
 │   ├── scripts/                       ERP, contract, and supplier calculation helpers
-│   └── data/                          Demo notices, ERP fixtures, and SQLite schema
+│   └── data/
+│       ├── contracts/                 Synthetic What-if contract PDFs
+│       ├── development/inputs/        Synthetic What-if notice and ERP fixture
+│       ├── erp_agreements/            PO-linked agreements and sample replies
+│       └── workflow_database/        What-if SQLite schema
 ├── SupplyGuard_Alternate_Suppliers/   Synthetic supplier benchmark
 │   ├── data/alternate_suppliers/      Scenarios, offers, and expected plans
 │   └── evaluation_results/           Precomputed results used by Dataset Evaluation
 ├── docs/                              Project documentation
+├── tests/                             Supplier reply and MSA approval tests
 ├── .env.example                       Configuration template
 ├── Dockerfile                         Container build and startup
 └── requirements.txt                   Python dependencies
 ```
 
-See [PROJECT_STRUCTURE.md](docs/PROJECT_STRUCTURE.md) for the module map.
+See [PROJECT_STRUCTURE.md](docs/PROJECT_STRUCTURE.md) for the module map and local database locations.

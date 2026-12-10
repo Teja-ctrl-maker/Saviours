@@ -10,7 +10,8 @@
 | `app/linked_disruptions.py` | Validates the PO-linked form, runs the ERP assessment, and saves the cited result. |
 | `app/sample_replies.py` | Queues fictional receipt previews and records exact-text approval. |
 | `app/what_if_demo.py` | Routes dashboard requests to the synthetic sourcing simulation. |
-| `static/` | Dashboard markup, browser incident tracking, and approval controls. |
+| `static/index.html` | Main dashboard, disruption intake, incident review, and Dataset Evaluation. |
+| `static/incidents.js` and `static/approvals.js` | Browser incident tracking, supplier-plan choice, and reply approval controls. |
 | `data/` | Simulated purchase orders, ERP backup offers, and a demonstration contract. |
 | `sourcing_demo/site.py` | Initializes the What-if fixture and temporary ERP reference and serves its frontend. |
 | `sourcing_demo/linked_erp.py` | Builds the default read-only ERP reference from the published synthetic records. |
@@ -19,12 +20,19 @@
 | `sourcing_demo/backend/email_workflow.py` and `supplier_reply.py` | Persist the review checkpoints and write case-specific replies from cited evidence. |
 | `sourcing_demo/backend/gmail_delivery.py` and `gmail_transport.py` | Bind approval to exact message text, claim delivery once, and record the Gmail receipt. |
 | `sourcing_demo/scripts/` | ERP lookup, penalty calculation, and backup quote selection used by the email workflow. |
-| `sourcing_demo/data/` | Disruption evidence, contracts, and the simulation database schema. |
+| `sourcing_demo/data/development/inputs/` and `sourcing_demo/data/contracts/` | Synthetic disruption evidence and PDFs for What-if. |
+| `sourcing_demo/data/erp_agreements/` | PO-to-contract references, the agreement register, agreement PDFs, and sample supplier replies. |
+| `sourcing_demo/data/workflow_database/schema.sql` | SQLite schema for the What-if incident and report store. |
 | `sourcing_demo/frontend/` | Interactive sourcing dashboard. |
 | `SupplyGuard_Alternate_Suppliers/` | Prepared synthetic inputs and results read by Dataset Evaluation. |
+| `tests/` | Supplier reply and agreement sample approval tests. |
 | `Dockerfile` and `requirements.txt` | Container entry point and Python runtime dependencies. |
 
-Run `python -m uvicorn app.main:app` from the repository root. The default local incident database is `supplyguard.db`. Set `DATABASE_PATH` to store it elsewhere.
+## Local entry points and data
+
+From the repository root, run `python -m uvicorn app.main:app` to start the dashboard. Run `python -m unittest discover -s tests` to check the reply and approval workflows after installing `requirements.txt`.
+
+The dashboard stores incidents in `supplyguard.db` by default. The embedded email workflow stores its review and delivery state in `supplyguard_email_workflow.sqlite` beside the incident database. Set `DATABASE_PATH` before starting the app if you want both databases under an ignored folder such as `.runtime/`. The What-if and bundled ERP reference databases are generated in temporary directories at startup. The tracked CSV, JSONL, and PDF files are the inputs needed to recreate the demo.
 
 ## Supplier email approval
 
