@@ -11,8 +11,8 @@ from fastapi.responses import JSONResponse
 import httpx
 from pydantic import ValidationError
 
-from app.config import APPROVAL_API_KEY
-from app.sample_replies import ApproveSampleIn, SampleReplyIn, approve_sample_reply, pending_sample_replies, sample_preview, stage_sample_reply
+from backend.app.config import APPROVAL_API_KEY
+from backend.app.sample_replies import ApproveSampleIn, SampleReplyIn, approve_sample_reply, pending_sample_replies, sample_preview, stage_sample_reply
 
 router = APIRouter(prefix="/api/v1/approval-email")
 ApprovalKey = Annotated[str | None, Header(alias="X-API-Key", max_length=512)]

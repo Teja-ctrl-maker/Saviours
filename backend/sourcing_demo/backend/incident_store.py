@@ -14,9 +14,10 @@ import re
 import sqlite3
 from uuid import uuid4
 
-ROOT = Path(__file__).resolve().parents[1]
-SCHEMA = ROOT / "data/workflow_database/schema.sql"
-DEFAULT_DB = ROOT / "outputs/supplyguard_workflow_database/supplyguard_incidents.sqlite"
+from backend import PROJECT_ROOT
+
+SCHEMA = PROJECT_ROOT / "database" / "schema" / "what_if.sql"
+DEFAULT_DB = PROJECT_ROOT / "sourcing_demo/outputs/supplyguard_workflow_database/supplyguard_incidents.sqlite"
 APPLICATION_ID = 1397180740
 SCHEMA_VERSION = 1
 EXPOSURE_THRESHOLD_PAISE = 85_000_000

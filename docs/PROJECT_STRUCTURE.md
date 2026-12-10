@@ -1,43 +1,46 @@
 # Project structure
 
-| Path | Purpose |
+```text
+frontend/
+├── railway/                 Main dashboard and Approvals
+└── what_if/                 Scenario dashboard
+backend/
+├── app/                     FastAPI routes, configuration, and dashboard persistence
+└── sourcing_demo/           ERP assessment, sourcing model, and reply workflow
+database/
+├── schema/
+│   ├── dashboard.sql        Incidents, audit events, and sample approvals
+│   └── what_if.sql          What-if storage and workflow tables
+└── fixtures/
+    └── erp_agreements/      Synthetic PO reference, generated agreements, and sample replies
+data/                        Synthetic purchase-order, supplier and What-if input files
+SupplyGuard_Alternate_Suppliers/   Standalone sourcing benchmark and generated evaluation reports
+tests/                       Application and approval workflow checks
+Dockerfile                   Railway build and startup
+```
+
+| File | Responsibility |
 | --- | --- |
-| `app/main.py` | FastAPI entry point for the dashboard, incidents, approvals, and benchmark results. |
-| `app/db.py` | Creates the SQLite tables and reads or writes incident reports. |
-| `app/services.py` | Matches notices to POs, calculates penalties, selects backup offers, and generates reports. |
-| `app/schemas.py` and `app/config.py` | Define request fields, approval thresholds, and the database location. |
-| `app/email_approvals.py` | Serves the approval queue, review actions, and ChatGPT handoff through the website. |
-| `app/linked_disruptions.py` | Validates the PO-linked form, runs the ERP assessment, and saves the cited result. |
-| `app/sample_replies.py` | Queues fictional receipt previews and records exact-text approval. |
-| `app/what_if_demo.py` | Routes dashboard requests to the synthetic sourcing simulation. |
-| `static/index.html` | Main dashboard, disruption intake, incident review, and Dataset Evaluation. |
-| `static/incidents.js` and `static/approvals.js` | Browser incident tracking, supplier-plan choice, and reply approval controls. |
-| `data/` | Simulated purchase orders, ERP backup offers, and a demonstration contract. |
-| `sourcing_demo/site.py` | Initializes the What-if fixture and temporary ERP reference and serves its frontend. |
-| `sourcing_demo/linked_erp.py` | Builds the default read-only ERP reference from the published synthetic records. |
-| `sourcing_demo/backend/` | Validates and analyzes synthetic incidents and compares alternate sourcing decisions. |
-| `sourcing_demo/backend/email_api.py` | Builds the authenticated email workflow API for the website. |
-| `sourcing_demo/backend/email_workflow.py` and `supplier_reply.py` | Persist the review checkpoints and write case-specific replies from cited evidence. |
-| `sourcing_demo/backend/gmail_delivery.py` and `gmail_transport.py` | Bind approval to exact message text, claim delivery once, and record the Gmail receipt. |
-| `sourcing_demo/scripts/` | ERP lookup, penalty calculation, and backup quote selection used by the email workflow. |
-| `sourcing_demo/data/development/inputs/` and `sourcing_demo/data/contracts/` | Synthetic disruption evidence and PDFs for What-if. |
-| `sourcing_demo/data/erp_agreements/` | PO-to-contract references, the agreement register, agreement PDFs, and sample supplier replies. |
-| `sourcing_demo/data/workflow_database/schema.sql` | SQLite schema for the What-if incident and report store. |
-| `sourcing_demo/frontend/` | Interactive sourcing dashboard. |
-| `SupplyGuard_Alternate_Suppliers/` | Prepared synthetic inputs and results read by Dataset Evaluation. |
-| `tests/` | Supplier reply and agreement sample approval tests. |
-| `Dockerfile` and `requirements.txt` | Container entry point and Python runtime dependencies. |
+| `frontend/railway/index.html` | Dashboard, New disruption, Approvals, and Dataset Evaluation. |
+| `frontend/railway/incidents.js` and `approvals.js` | Tracked incidents, full reply previews, and approval actions. |
+| `frontend/what_if/dashboard.js` | Sends scenario inputs to FastAPI and shows penalties, backup cost, exposure, and shortage. |
+| `backend/app/main.py` | Starts FastAPI and serves the dashboard, API, and benchmark results. |
+| `backend/app/linked_disruptions.py` | Resolves a purchase order’s MSA, saves the cited assessment, and returns the report. |
+| `backend/app/email_approvals.py` and `sample_replies.py` | Verify the approval key and serve the shared queue. Sample replies record review without email delivery. |
+| `backend/app/config.py` and `db.py` | Locate and open the dashboard’s SQLite database. |
+| `backend/sourcing_demo/site.py` and `linked_erp.py` | Build temporary demo databases from the bundled inputs at startup. |
+| `backend/sourcing_demo/backend/` | Runs the penalty and sourcing calculations, manages the email workflow, and stores the Gmail delivery receipt. |
+| `backend/sourcing_demo/scripts/seed_msa_samples.py` | Runs ALPHA, BETA, and GAMMA and queues their sample replies for review. |
+| `database/schema/` | SQL definitions used when SQLite creates or opens its stores. |
 
-## Local entry points and data
+## Run and test
 
-From the repository root, run `python -m uvicorn app.main:app` to start the dashboard. Run `python -m unittest discover -s tests` to check the reply and approval workflows after installing `requirements.txt`.
+From the project root, install `requirements.txt` and run `python -m uvicorn backend.app.main:app --port 8000`. The earlier command `python -m uvicorn app.main:app --port 8000` also works. See [the README](../README.md) for the demo seed command and approval configuration.
 
-The dashboard stores incidents in `supplyguard.db` by default. The embedded email workflow stores its review and delivery state in `supplyguard_email_workflow.sqlite` beside the incident database. Set `DATABASE_PATH` before starting the app if you want both databases under an ignored folder such as `.runtime/`. The What-if and bundled ERP reference databases are generated in temporary directories at startup. The tracked CSV, JSONL, and PDF files are the inputs needed to recreate the demo.
+Run `python -m unittest discover -s tests` to exercise the reply and approval flows.
 
-## Supplier email approval
+## Data and runtime storage
 
-The website key protects `GET /api/v1/approval-email/queue`, `GET /api/v1/approval-email/{run_id}`, and `POST /api/v1/approval-email/{run_id}/approve-chat`. Approval submits the preview's `plan_hash`, so revising a draft invalidates the older preview.
+The dashboard reads from the backend, which opens SQLite using the configured `DATABASE_PATH`. The database defaults to `supplyguard.db` for local runs. The embedded email workflow stores reviews and deliveries in `supplyguard_email_workflow.sqlite` beside the dashboard database. On Railway, both files live on the attached volume. The What-if simulation and bundled ERP reference use temporary databases.
 
-The chat operator uses `X-Handoff-Key` for `POST /api/v1/approval-email/chat/{run_id}/{action}`. The supported actions are `start`, `prepare`, `claim`, and `receipt`. `historical-clarification` is available for a historical replay paused solely on incomplete financial evidence. The claim and receipt include the approved plan hash. A receipt must match the approved original Gmail thread.
-
-The queue combines pending Gmail deliveries and pending sample previews. The `sourcing_demo/data/erp_agreements/` directory contains the generated MSAs and three reusable test replies. Run `python -m sourcing_demo.scripts.seed_msa_samples` to queue them. Supply a different ERP reference through the configuration in the [README](../README.md#approvals-and-gmail). The workflow database and Gmail access are deployment-specific.
+The synthetic PO-linked agreements and examples in `database/fixtures/erp_agreements/` are tracked inputs. Local approval and incident databases are generated when you run the app.

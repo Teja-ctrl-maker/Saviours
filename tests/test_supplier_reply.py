@@ -1,8 +1,8 @@
 from datetime import date
 import unittest
 
-from sourcing_demo.backend.email_risk import EmailRiskRequest, ReportedArrival
-from sourcing_demo.backend.supplier_reply import draft_supplier_reply
+from backend.sourcing_demo.backend.email_risk import EmailRiskRequest, ReportedArrival
+from backend.sourcing_demo.backend.supplier_reply import draft_supplier_reply
 
 
 ORDER = {

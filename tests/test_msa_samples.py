@@ -5,8 +5,8 @@ from unittest.mock import patch
 
 from fastapi.testclient import TestClient
 
-from app.main import app
-from sourcing_demo.scripts.seed_msa_samples import seed
+from backend.app.main import app
+from backend.sourcing_demo.scripts.seed_msa_samples import seed
 
 
 class MsaSampleTests(unittest.TestCase):
@@ -15,8 +15,8 @@ class MsaSampleTests(unittest.TestCase):
         handoff_key = "test-handoff-key"
         with TemporaryDirectory() as directory:
             path = Path(directory) / "incidents.sqlite"
-            with (patch("app.db.DATABASE_PATH", path), patch("app.main.DATABASE_PATH", path),
-                  patch("app.email_approvals.APPROVAL_API_KEY", approval_key),
+            with (patch("backend.app.db.DATABASE_PATH", path), patch("backend.app.main.DATABASE_PATH", path),
+                  patch("backend.app.email_approvals.APPROVAL_API_KEY", approval_key),
                   patch.dict("os.environ", {"SUPPLYGUARD_CHAT_HANDOFF_API_KEY": handoff_key}),
                   TestClient(app) as client):
                 reviewer = {"X-API-Key": approval_key}

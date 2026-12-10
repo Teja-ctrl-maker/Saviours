@@ -25,7 +25,7 @@ git clone https://github.com/Teja-ctrl-maker/Saviours.git
 cd Saviours
 py -3.12 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
-.\.venv\Scripts\python.exe -m uvicorn app.main:app --port 8000
+.\.venv\Scripts\python.exe -m uvicorn backend.app.main:app --port 8000
 ```
 
 Open the [dashboard](http://127.0.0.1:8000/), [API reference](http://127.0.0.1:8000/docs), or [health endpoint](http://127.0.0.1:8000/health).
@@ -159,7 +159,7 @@ Set a separate, random `SUPPLYGUARD_CHAT_HANDOFF_API_KEY` server-side for the co
 
 ### Three sample MSA approvals
 
-Open **New disruption** and choose one of the sample receipts. The page finds the agreement linked to the PO and cites its PDF. The three cases use the generated [ALPHA, BETA, and GAMMA agreements](sourcing_demo/data/erp_agreements/contracts).
+Open **New disruption** and choose one of the sample receipts. The page finds the agreement linked to the PO and cites its PDF. The three cases use the generated [ALPHA, BETA, and GAMMA agreements](database/fixtures/erp_agreements/contracts).
 
 | Agreement | PO | Calculated penalty | Backup cost |
 | --- | --- | ---: | ---: |
@@ -167,7 +167,7 @@ Open **New disruption** and choose one of the sample receipts. The page finds th
 | BETA | PO-000011 | ₹86,041.49 | ₹0.00 |
 | GAMMA | PO-000014 | ₹4,35,000.00 | ₹0.00 |
 
-With the app running locally and `SUPPLYGUARD_CHAT_HANDOFF_API_KEY` set to the same value in the app and terminal, run `python -m sourcing_demo.scripts.seed_msa_samples`. The command calculates the three cases and places each full reply and its review in **Approvals**. **Approve sample reply** records approval in the local database. Sample replies have no mail transport.
+With the app running locally and `SUPPLYGUARD_CHAT_HANDOFF_API_KEY` set to the same value in the app and terminal, run `python -m backend.sourcing_demo.scripts.seed_msa_samples`. The command calculates the three cases and places each full reply and its review in **Approvals**. **Approve sample reply** records approval in the local database. Sample replies have no mail transport.
 
 Run `python -m unittest discover -s tests` to verify the sample queue and reply behavior.
 
@@ -184,32 +184,22 @@ Run `python -m unittest discover -s tests` to verify the sample queue and reply 
 ## Folder structure
 
 ```text
-Saviours/
-├── app/                               FastAPI backend and SQLite incident storage
-│   ├── main.py                        API and dashboard entry point
-│   ├── db.py                          Database setup and incident queries
-│   └── services.py                    Notice analysis, penalties, and backup selection
-├── static/                            Dashboard HTML, incident tracking, and approval UI
-├── data/                              Simulated purchase orders and backup offers
-│   └── contracts/                     Demonstration supplier contract
-├── sourcing_demo/                     What-if demo and PO-linked supplier reply workflow
-│   ├── site.py                        Demo entry point
-│   ├── backend/                       Scenario analysis and supplier-email workflow
-│   ├── frontend/sourcing_demo/         What-if dashboard assets
-│   ├── scripts/                       ERP, contract, and supplier calculation helpers
-│   └── data/
-│       ├── contracts/                 Synthetic What-if contract PDFs
-│       ├── development/inputs/        Synthetic What-if notice and ERP fixture
-│       ├── erp_agreements/            PO-linked agreements and sample replies
-│       └── workflow_database/        What-if SQLite schema
-├── SupplyGuard_Alternate_Suppliers/   Synthetic supplier benchmark
-│   ├── data/alternate_suppliers/      Scenarios, offers, and expected plans
-│   └── evaluation_results/           Precomputed results used by Dataset Evaluation
-├── docs/                              Project documentation
-├── tests/                             Supplier reply and MSA approval tests
-├── .env.example                       Configuration template
-├── Dockerfile                         Container build and startup
-└── requirements.txt                   Python dependencies
+frontend/
+├── railway/                 Main dashboard and Approvals
+└── what_if/                 Scenario dashboard
+backend/
+├── app/                     FastAPI routes, configuration, and dashboard persistence
+└── sourcing_demo/           ERP assessment, sourcing model, and reply workflow
+database/
+├── schema/
+│   ├── dashboard.sql        Incidents, audit events, and sample approvals
+│   └── what_if.sql          What-if storage and workflow tables
+└── fixtures/
+    └── erp_agreements/      Synthetic PO reference, generated agreements, and sample replies
+data/                        Synthetic purchase-order, supplier and What-if input files
+SupplyGuard_Alternate_Suppliers/   Standalone sourcing benchmark and generated evaluation reports
+tests/                       Application and approval workflow checks
+Dockerfile                   Railway build and startup
 ```
 
 See [PROJECT_STRUCTURE.md](docs/PROJECT_STRUCTURE.md) for the module map and local database locations.

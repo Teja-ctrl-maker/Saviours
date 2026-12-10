@@ -9,14 +9,15 @@ import re
 from tempfile import TemporaryDirectory
 from time import perf_counter
 
+from backend import PROJECT_ROOT
+
 from .notice_analysis import run_case
 
 from .erp_reference import ReferenceCase
 from .intake_models import IngestRequest, PdfNotice
 
-ROOT = Path(__file__).resolve().parents[1]
-CONTRACTS = ROOT / "data/contracts"
-STAGING = ROOT / "outputs/api/staging"
+CONTRACTS = PROJECT_ROOT / "data" / "what_if" / "contracts"
+STAGING = PROJECT_ROOT / "sourcing_demo/outputs/api/staging"
 
 
 class WorkflowProcessor:

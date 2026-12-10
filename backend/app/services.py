@@ -2,13 +2,13 @@ import csv
 import json
 import re
 from hashlib import sha256
-from pathlib import Path
+from backend import PROJECT_ROOT
 from decimal import Decimal,ROUND_HALF_UP
 from itertools import combinations
 from datetime import datetime,timezone
-from app.config import HITL_EXPOSURE_THRESHOLD,HITL_CONFIDENCE_THRESHOLD
-from app.db import audit, save, save_approval
-DATA=Path(__file__).resolve().parents[1]/"data"
+from backend.app.config import HITL_EXPOSURE_THRESHOLD,HITL_CONFIDENCE_THRESHOLD
+from backend.app.db import audit, save, save_approval
+DATA=PROJECT_ROOT / "data"
 def money(x): return Decimal(str(x)).quantize(Decimal("0.01"),rounding=ROUND_HALF_UP)
 def extract(text,name,typ,date,supplier=None,product=None,delay=None):
     supplier=supplier or (re.search(r"\bSUP-[A-Z]\b",text,re.I).group(0).upper() if re.search(r"\bSUP-[A-Z]\b",text,re.I) else None)

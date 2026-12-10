@@ -9,7 +9,7 @@ from typing import Annotated
 from fastapi import HTTPException
 from pydantic import BaseModel, ConfigDict, StringConstraints
 
-from app.db import db, get
+from backend.app.db import db, get
 
 Notes = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=1400)]
 PlanHash = Annotated[str, StringConstraints(pattern=r"^[a-f0-9]{64}$")]

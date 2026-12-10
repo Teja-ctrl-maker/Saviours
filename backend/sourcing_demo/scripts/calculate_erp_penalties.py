@@ -10,7 +10,7 @@ from decimal import Decimal, ROUND_HALF_UP
 import json
 from pathlib import Path
 
-DEFAULT_DATA = Path(__file__).resolve().parents[1] / "data" / "erp_agreements"
+DEFAULT_DATA = Path(__file__).resolve().parents[3] / "database" / "fixtures" / "erp_agreements"
 CENT = Decimal("0.01")
 ARRIVAL_BASES = {"ACTUAL_COMPLETE": "ACTUAL_BASIS", "FORECAST_COMPLETE": "PROJECTED"}
 

@@ -7,9 +7,9 @@ from uuid import uuid4
 from fastapi import APIRouter, Header, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
-from app.config import APPROVAL_API_KEY, HITL_CONFIDENCE_THRESHOLD
-from app.db import find_linked_submission, save_linked_submission
-from app.email_approvals import exchange, relay, workflow_client
+from backend.app.config import APPROVAL_API_KEY, HITL_CONFIDENCE_THRESHOLD
+from backend.app.db import find_linked_submission, save_linked_submission
+from backend.app.email_approvals import exchange, relay, workflow_client
 
 router = APIRouter(prefix="/api/v1/incidents")
 Text = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]

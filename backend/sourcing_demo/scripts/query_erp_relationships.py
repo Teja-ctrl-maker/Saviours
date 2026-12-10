@@ -5,7 +5,7 @@ import json
 from pathlib import Path
 import sqlite3
 
-DEFAULT_DB = Path(__file__).resolve().parents[1] / "outputs/supplyguard_erp_relationships/supplyguard_erp_relationships.sqlite"
+DEFAULT_DB = Path(__file__).resolve().parents[3] / "sourcing_demo/outputs/supplyguard_erp_relationships/supplyguard_erp_relationships.sqlite"
 
 
 class UnknownPurchaseOrder(ValueError):

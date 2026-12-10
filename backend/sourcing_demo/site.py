@@ -9,13 +9,14 @@ import sqlite3
 
 from fastapi.staticfiles import StaticFiles
 
+from backend import PROJECT_ROOT
+
 from .backend.erp_reference import canonical, order_set_key
 from .backend.intake_models import IngestRequest
 from .backend.main import create_app
 from .backend.workflow_processor import WorkflowProcessor
 
-ROOT = Path(__file__).resolve().parent
-FIXTURE = ROOT / "data" / "development" / "inputs" / "SG-74105218" / "request.json"
+FIXTURE = PROJECT_ROOT / "data" / "what_if" / "development" / "inputs" / "SG-74105218" / "request.json"
 CATALOG_SCHEMA = """
     CREATE TABLE benchmark_erp_cases (
         case_id TEXT PRIMARY KEY,
@@ -100,5 +101,5 @@ def create_demo_app(workspace: Path):
     def fixture():
         return demo
 
-    app.mount("/", StaticFiles(directory=ROOT / "frontend" / "sourcing_demo", html=True), name="sourcing-demo")
+    app.mount("/", StaticFiles(directory=PROJECT_ROOT / "frontend" / "what_if", html=True), name="sourcing-demo")
     return app

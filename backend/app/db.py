@@ -2,19 +2,17 @@ import sqlite3, json
 from contextlib import closing
 from pathlib import Path
 from fastapi import HTTPException
-from app.config import DATABASE_PATH
+from backend import PROJECT_ROOT
+from backend.app.config import DATABASE_PATH
+
+SCHEMA = PROJECT_ROOT / "database" / "schema" / "dashboard.sql"
+
 def db():
     c=sqlite3.connect(DATABASE_PATH); c.row_factory=sqlite3.Row; return c
 def init_db():
     Path(DATABASE_PATH).parent.mkdir(parents=True, exist_ok=True)
     with closing(db()) as c, c:
-        c.execute("CREATE TABLE IF NOT EXISTS incidents(id TEXT PRIMARY KEY,status TEXT,request TEXT,facts TEXT,report TEXT)")
-        c.execute("CREATE TABLE IF NOT EXISTS idem(key TEXT PRIMARY KEY,incident_id TEXT)")
-        c.execute("CREATE TABLE IF NOT EXISTS linked_idem(key TEXT PRIMARY KEY,incident_id TEXT)")
-        c.execute("""CREATE TABLE IF NOT EXISTS sample_replies(
-            incident_id TEXT PRIMARY KEY, plan TEXT NOT NULL, plan_hash TEXT NOT NULL, approved_at_utc TEXT
-        )""")
-        c.execute("CREATE TABLE IF NOT EXISTS audit(id INTEGER PRIMARY KEY,event TEXT,details TEXT)")
+        c.executescript(SCHEMA.read_text(encoding="utf-8"))
 
 
 def check_ready():

@@ -12,7 +12,9 @@ from typing import Any
 
 from .intake_models import IngestRequest
 
-ROOT = Path(__file__).resolve().parents[1]
+from backend import PROJECT_ROOT
+
+ROOT = PROJECT_ROOT / "sourcing_demo"
 REFERENCE_SOURCE = ROOT / "outputs/supplyguard_erp_relationships/supplyguard_erp_relationships.sqlite"
 DEFAULT_REFERENCE = ROOT / "outputs/api/supplyguard_api_reference.sqlite"
 

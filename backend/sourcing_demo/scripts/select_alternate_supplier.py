@@ -8,7 +8,7 @@ from itertools import combinations
 import json
 from pathlib import Path
 
-DATA = Path(__file__).resolve().parents[1] / "data/alternate_suppliers"
+DATA = Path(__file__).resolve().parents[3] / "SupplyGuard_Alternate_Suppliers" / "data" / "alternate_suppliers"
 
 
 def parse_date(value):

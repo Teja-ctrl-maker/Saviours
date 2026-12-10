@@ -5,7 +5,9 @@ import json
 from pathlib import Path
 import sqlite3
 
-DATA = Path(__file__).resolve().parent / "data" / "erp_agreements"
+from backend import PROJECT_ROOT
+
+DATA = PROJECT_ROOT / "database" / "fixtures" / "erp_agreements"
 ORDER_FIELDS = (
     "po_id", "supplier_id", "company_name", "material_id", "material_name", "unit", "plant_id",
     "status", "order_date", "delivery_deadline", "quantity", "unit_price_paise",

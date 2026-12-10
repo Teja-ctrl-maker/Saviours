@@ -14,11 +14,13 @@ from google.oauth2.credentials import Credentials
 from pydantic import Field, StringConstraints, field_validator
 from requests import RequestException
 
+from backend import PROJECT_ROOT
+
 from .intake_models import IntakeModel
 
 GMAIL_ROOT = "https://gmail.googleapis.com/gmail/v1/users/me"
 GMAIL_DELIVERY_SCOPES = ("https://www.googleapis.com/auth/gmail.readonly", "https://www.googleapis.com/auth/gmail.send")
-GMAIL_DELIVERY_TOKEN = Path(__file__).resolve().parents[1] / "outputs/supplyguard_workflow_database/.gmail_delivery_token.json"
+GMAIL_DELIVERY_TOKEN = PROJECT_ROOT / "sourcing_demo/outputs/supplyguard_workflow_database/.gmail_delivery_token.json"
 GmailId = Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9_-]{1,128}$")]
 Address = Annotated[str, StringConstraints(pattern=r"^[^\s<>,;@]+@[^\s<>,;@]+\.[^\s<>,;@]+$", max_length=254)]
 MessageId = Annotated[str, StringConstraints(pattern=r"^<[^<>\s@]+@[^<>\s@]+>$", max_length=512)]
