@@ -4,6 +4,8 @@ SupplyGuard is a supply-chain disruption review app. It extracts the supplier, p
 
 The included purchase orders, contracts, ERP offers, and benchmark cases are **simulated**. The main dashboard accepts pasted notice text and uses a deterministic parser. The bundled **What-if** demo includes a synthetic PDF notice and lets you compare supplier delays, approved suppliers, and budgets. **Dataset Evaluation** displays precomputed results for 1,500 synthetic cases.
 
+**[Open the live SupplyGuard V3 dashboard on Railway](https://saviours-private-production.up.railway.app/)** · [Service health](https://saviours-private-production.up.railway.app/health)
+
 ## Run locally
 
 With Git and Python 3.12 installed, run these commands in PowerShell.
@@ -54,4 +56,29 @@ Approval requires `APPROVAL_API_KEY`. For local development, copy [`.env.example
 
 Gmail approval connects to a separate SupplyGuard email workflow service. Set `SUPPLYGUARD_EMAIL_WORKFLOW_API_URL` and `SUPPLYGUARD_EMAIL_WORKFLOW_API_KEY` to connect a service you operate. The included approval panel can open workflow runs and request authenticated review actions. A fresh clone starts with an empty incident database and no connected mailbox.
 
-See the [project structure](docs/PROJECT_STRUCTURE.md) for the runtime entry points.
+## Folder structure
+
+```text
+Saviours/
+├── app/                               FastAPI backend and SQLite incident storage
+│   ├── main.py                        API and dashboard entry point
+│   ├── db.py                          Database setup and incident queries
+│   └── services.py                    Notice analysis, penalties, and backup selection
+├── static/                            Dashboard HTML and JavaScript
+├── data/                              Simulated purchase orders and backup offers
+│   └── contracts/                     Demonstration supplier contract
+├── sourcing_demo/                     Interactive What-if demo
+│   ├── site.py                        Demo entry point
+│   ├── backend/                       Scenario analysis and sourcing logic
+│   ├── frontend/sourcing_demo/         What-if dashboard assets
+│   └── data/                          Demo notices, ERP fixtures, and SQLite schema
+├── SupplyGuard_Alternate_Suppliers/   Synthetic supplier benchmark
+│   ├── data/alternate_suppliers/      Scenarios, offers, and expected plans
+│   └── evaluation_results/           Precomputed results used by Dataset Evaluation
+├── docs/                              Project documentation
+├── .env.example                       Configuration template
+├── Dockerfile                         Container build and startup
+└── requirements.txt                   Python dependencies
+```
+
+See [PROJECT_STRUCTURE.md](docs/PROJECT_STRUCTURE.md) for the module map.
