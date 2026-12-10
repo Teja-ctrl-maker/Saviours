@@ -4,8 +4,32 @@ import re
 from datetime import date
 from typing import TYPE_CHECKING
 
+from .erp_reference import canonical
+from .incident_store import fingerprint
+
 if TYPE_CHECKING:
     from .email_risk import EmailRiskRequest
+
+
+def reply_review_evidence(workflow: dict) -> dict:
+    """Give the reply writer the saved reasoning inputs and a fingerprint of that exact report."""
+    assessment = workflow["assessment"]
+    order = assessment["purchase_order"]
+    report = workflow["report"]
+    evidence = {
+        "checkpoint_id": workflow["checkpoint_id"],
+        "decision": report["decision"],
+        "notice": workflow["source"],
+        "purchase_order": {name: order[name] for name in (
+            "po_id", "material_name", "plant_id", "quantity", "unit", "status", "delivery_deadline",
+        )},
+        "arrival": assessment["arrival"],
+        "reported_date_variance_days": assessment["reported_date_variance_days"],
+        "penalty": assessment["contract_penalty"],
+        "backup": assessment["sourcing"],
+        "financial_risk": assessment["financial_risk"],
+    }
+    return {**evidence, "evidence_hash": fingerprint(canonical(evidence).encode("utf-8"))}
 
 
 # Match specific phrases in the notice. If more than one cause matches, ask for

@@ -13,12 +13,13 @@ from pypdf.errors import PyPdfError
 from starlette.concurrency import run_in_threadpool
 
 from ..scripts.query_erp_relationships import UnknownPurchaseOrder
-from .email_risk import AgreementUnavailable, InconsistentEvidence
+from .email_risk import AgreementUnavailable, EmailRiskRequest, InconsistentEvidence, assess_email_risk
 from .email_workflow import EmailWorkflow, EmailWorkflowReview, EmailWorkflowStart
 from .erp_reference import ErpReference
 from .gmail_delivery import ApproveGmailDelivery, GmailDelivery, PrepareGmailDelivery
 from .gmail_transport import GMAIL_DELIVERY_TOKEN, GmailReceipt, GmailTransport, GmailUnavailable
 from .incident_store import RevisionConflict, initialize
+from .supplier_reply import reply_review_evidence
 
 
 def email_workflow_result(operation, *arguments) -> dict:
@@ -67,6 +68,10 @@ def create_email_app(db_path: Path, reference_path: Path, agreements_path: Path,
     app = FastAPI(title="SupplyGuard Email Workflow", lifespan=lifespan,
                   dependencies=[Depends(require_approval_key)])
 
+    @app.post("/api/v1/email-risk/assess")
+    def assess_email(payload: EmailRiskRequest) -> dict:
+        return email_workflow_result(assess_email_risk, reference, payload, agreements_path)
+
     @app.post("/api/v1/email-workflows/{run_id}")
     def start_email_workflow(run_id: UUID, payload: EmailWorkflowStart) -> dict:
         return email_workflow_result(workflow.start, str(run_id), payload)
@@ -86,6 +91,14 @@ def create_email_app(db_path: Path, reference_path: Path, agreements_path: Path,
         saved_workflow = email_workflow_result(workflow.get, str(run_id))
         delivery = email_workflow_result(gmail.status, str(run_id))
         return {"workflow": saved_workflow, "delivery": delivery}
+
+    @app.get("/api/v1/email-workflows/{run_id}/reply-evidence")
+    def get_reply_evidence(run_id: UUID, response: Response) -> dict:
+        item = email_workflow_result(workflow.get, str(run_id))
+        if item["status"] != "COMPLETED" or not item["report"]["reply_draft"]:
+            raise HTTPException(409, "Complete the case review before requesting reply evidence.")
+        response.headers["Cache-Control"] = "no-store"
+        return reply_review_evidence(item)
 
     @app.post("/api/v1/email-workflows/{run_id}/review")
     def review_email_workflow(run_id: UUID, payload: EmailWorkflowReview) -> dict:

@@ -6,13 +6,16 @@ from tempfile import TemporaryDirectory
 from fastapi import FastAPI,Header,HTTPException,Response
 from fastapi.responses import FileResponse,HTMLResponse
 from pathlib import Path
-from app.db import check_ready,init_db,get,get_reports,idem_get,idem_set
+from secrets import token_urlsafe
+from app.db import approve_linked_disruption,check_ready,init_db,get,get_reports,idem_get,idem_set
 from app.schemas import IncidentIn,ApprovalIn,IncidentLookup
 from app.config import APPROVAL_API_KEY, DATABASE_PATH, database_storage
 from app.email_approvals import require_approval_key, router as email_approval_router
+from app.linked_disruptions import router as linked_disruptions_router
 from app.services import BackupPlanUnavailable, IncidentAlreadyReviewed, backup_options, matching_orders, run
 from app.what_if_demo import router as what_if_demo_router
 from sourcing_demo.backend.email_api import create_email_app
+from sourcing_demo.linked_erp import DATA, build_linked_reference
 from sourcing_demo.site import create_demo_app
 
 @asynccontextmanager
@@ -24,30 +27,35 @@ async def lifespan(application: FastAPI):
             demo = create_demo_app(Path(directory))
             await stack.enter_async_context(demo.router.lifespan_context(demo))
             application.state.what_if_demo_api = demo
-        reference = os.environ.get("SUPPLYGUARD_EMAIL_REFERENCE_DB_PATH")
-        if reference and not os.environ.get("SUPPLYGUARD_EMAIL_WORKFLOW_API_URL"):
-            agreements = os.environ.get("SUPPLYGUARD_EMAIL_AGREEMENTS_DIR")
-            if not agreements:
-                raise RuntimeError("Set SUPPLYGUARD_EMAIL_AGREEMENTS_DIR for the embedded email workflow.")
+        if not os.environ.get("SUPPLYGUARD_EMAIL_WORKFLOW_API_URL"):
+            configured_reference = os.environ.get("SUPPLYGUARD_EMAIL_REFERENCE_DB_PATH")
+            if not configured_reference:
+                directory = stack.enter_context(TemporaryDirectory(prefix="supplyguard-linked-erp-"))
+                reference = build_linked_reference(Path(directory) / "demo.sqlite")
+            else:
+                reference = Path(configured_reference)
+            agreements = Path(os.environ.get("SUPPLYGUARD_EMAIL_AGREEMENTS_DIR") or DATA)
+            approval_key = os.environ.get("SUPPLYGUARD_EMAIL_WORKFLOW_API_KEY") or APPROVAL_API_KEY or token_urlsafe(32)
             email_api = create_email_app(
                 Path(DATABASE_PATH).with_name("supplyguard_email_workflow.sqlite"),
-                Path(reference),
-                Path(agreements),
-                os.environ.get("SUPPLYGUARD_EMAIL_WORKFLOW_API_KEY") or APPROVAL_API_KEY,
+                reference, agreements, approval_key,
             )
             await stack.enter_async_context(email_api.router.lifespan_context(email_api))
             application.state.email_workflow_api = email_api
+            application.state.email_workflow_key = approval_key
         try:
             yield
         finally:
             application.state.what_if_demo_api = None
             application.state.email_workflow_api = None
+            application.state.email_workflow_key = None
 
 
 app=FastAPI(title="SupplyGuard",version="3.0.0",lifespan=lifespan)
 STATIC = Path(__file__).resolve().parents[1] / "static"
 app.include_router(what_if_demo_router)
 app.include_router(email_approval_router)
+app.include_router(linked_disruptions_router)
 @app.get("/",response_class=HTMLResponse,include_in_schema=False)
 def home():return (STATIC / "index.html").read_text(encoding="utf-8")
 @app.get("/assets/incidents.js", include_in_schema=False)
@@ -99,6 +107,8 @@ def pending_incident(incident_id):
 @app.get("/api/v1/incidents/{incident_id}/backup-options")
 def incident_backup_options(incident_id: str, response: Response):
     payload, facts = pending_incident(incident_id)
+    if facts.get("po_linked"):
+        raise HTTPException(409, "The linked ERP assessment already contains its verified sourcing decision.")
     selected = facts["selected"]
     options = backup_options(payload, selected, matching_orders(selected)) if selected else []
     response.headers["Cache-Control"] = "no-store"
@@ -108,6 +118,9 @@ def incident_backup_options(incident_id: str, response: Response):
 @app.post("/api/v1/incidents/{incident_id}/approve")
 def approve(incident_id:str,payload:ApprovalIn,x_api_key:str|None=Header(None,alias="X-API-Key")):
     require_approval_key(x_api_key)
+    row = get(incident_id)
+    if row and json.loads(row["facts"]).get("po_linked"):
+        return approve_linked_disruption(incident_id, payload.comment)
     request, facts = pending_incident(incident_id)
     try:
         return run(request, incident_id, facts, approved=True, backup_plan_id=payload.backup_plan_id)

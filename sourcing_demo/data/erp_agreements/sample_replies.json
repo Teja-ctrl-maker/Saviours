@@ -1,0 +1,47 @@
+[
+  {
+    "po": "PO-000017",
+    "day": "2026-10-26",
+    "contract": "MSA-ALPHA",
+    "amount": "600000.00",
+    "late": 15,
+    "charged": 13,
+    "draft": {
+      "subject": "MSA-ALPHA sample · PO-000017 receipt and delay",
+      "penalty_analysis": "ALPHA v1.0 §§2.1–2.4. Full receipt on 26 October against the 11 October commitment gives 15 late calendar days. With no admitted relief and two days of grace, 13 days are chargeable. At INR 60,000 a day, the uncapped amount is INR 780,000. The INR 600,000 cap sets the model penalty.",
+      "backup_analysis": "The evidence confirms full delivery with zero outstanding units. The model returns NOT_NEEDED and INR 0.00 backup cost. Keep the reconciliation on this PO without initiating another purchase.",
+      "reply_rationale": "Ask the supplier to verify the final receipt and provide any separately documented event or earlier complete delivery. Those facts could change the chargeable days and whether the cap applies. The email does not demand payment.",
+      "body": "Hello,\n\nThis is a SupplyGuard test reply for sample order PO-000017.\n\nThe sample record shows that PLANT-05 received the full PO-000017 on 26 October, against the 11 October commitment. Could you send the signed proof of delivery so we can match the final receipt date? If your records show an earlier complete delivery or a documented event that affected the timing, please include the dated reference before we close the review.\n\nThe record shows no outstanding units, so there is no request for another shipment.\n\nThis is a historical test. No shipment, purchase, or payment action is requested.\n\nThanks,\nSupplyGuard Test Team"
+    }
+  },
+  {
+    "po": "PO-000011",
+    "day": "2026-09-13",
+    "contract": "MSA-BETA",
+    "amount": "86041.49",
+    "late": 4,
+    "charged": 3,
+    "draft": {
+      "subject": "MSA-BETA sample · PO-000011 quantity reconciliation",
+      "penalty_analysis": "BETA v1.0 §§2.1–2.4. Full receipt on 13 September versus the 9 September commitment gives four late days. One grace day leaves three chargeable days. Two percent of the original INR 1,434,024.80 PO line per day gives INR 86,041.488, below the 12% cap. The model rounds half-up to INR 86,041.49.",
+      "backup_analysis": "The receipt covers the complete order and the outstanding quantity is zero. No alternate allocation is needed. Backup purchase cost is INR 0.00.",
+      "reply_rationale": "The penalty base is the original PO line rather than freight or a replacement quote. Ask for the receiving record and an explanation of any quantity or PO-line discrepancy. Do not seek a commercial agreement from the supplier in the test.",
+      "body": "Hello,\n\nThis is a SupplyGuard test reply for sample order PO-000011.\n\nWe’re matching the 13 September receipt for PO-000011 against the original PO line. Could you share the delivery note and confirm that the received quantity matches the quantity on that line? If your records show an approved quantity change, please include the amendment reference so we can reconcile the two records.\n\nThe sample shows the order as fully received, so please do not dispatch any further units.\n\nThis is a historical test. No shipment, purchase, or payment action is requested.\n\nThanks,\nSupplyGuard Test Team"
+    }
+  },
+  {
+    "po": "PO-000014",
+    "day": "2026-08-23",
+    "contract": "MSA-GAMMA",
+    "amount": "435000.00",
+    "late": 5,
+    "charged": 5,
+    "draft": {
+      "subject": "MSA-GAMMA sample · PO-000014 final delivery date",
+      "penalty_analysis": "GAMMA v1.0 §§2.1–2.4. The complete receipt on 23 August is five days after the 18 August commitment. Zero grace and no admitted relief leave five chargeable days. The first two days total INR 90,000. The next three total INR 345,000. The INR 435,000 total is below the INR 1,200,000 cap.",
+      "backup_analysis": "The PO was received in full on the sample record. With zero units outstanding, the model returns NOT_NEEDED and INR 0.00 for backup sourcing.",
+      "reply_rationale": "The final complete-delivery date determines how many days fall into the higher tier. Ask for the actual arrival date and quantity of each shipment if it was split. Do not ask the supplier for more units or quote a demand for payment.",
+      "body": "Hello,\n\nThis is a SupplyGuard test reply for sample order PO-000014.\n\nFor PO-000014, the closeout record shows the full order arrived on 23 August, five days after the due date. Was it delivered in one shipment or split across several? If it was split, please send the quantity and receipt date for each delivery so we can confirm when the final units reached PLANT-03.\n\nNo replacement shipment is requested.\n\nThis is a historical test. No shipment, purchase, or payment action is requested.\n\nThanks,\nSupplyGuard Test Team"
+    }
+  }
+]

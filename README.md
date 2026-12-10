@@ -149,13 +149,27 @@ Approval requires `APPROVAL_API_KEY`. For local development, copy [`.env.example
 
 Open **Approvals → Review incident** and choose a **Backup supplier plan**. Each feasible option shows suppliers, quantities, total backup purchase cost, and lead time. The cheapest plan is selected initially. Changing the plan previews the new exposure. **Approve selected plan** saves the chosen allocation and costs in the incident. If the simulated ERP offers cannot cover the full quantity by the deadline, the reviewer can approve keeping the original order. The API accepts `keep-original` for that case.
 
-In **Approvals**, enter the key and select **Unlock queue**. Choose **Review reply** to see the sender, recipient, subject, and full supplier message. **Approve for ChatGPT** authorizes only the version on screen. Once approved, the reply leaves the pending queue. The workflow keeps its history and shows the delivery receipt when the connected chat records it.
+In **Approvals**, enter the key and select **Unlock queue**. Choose **Review reply** to see the full supplier message. Gmail previews include the sender and recipient. **Approve for AI** authorizes only the version on screen. Once approved, the reply leaves the pending queue. The workflow shows the delivery receipt when the connected chat records it.
 
 Supplier drafts answer supported questions about dates, quantities, receipts, and other order details before asking for missing evidence. The draft uses the cited notice and the verified PO facts. Unsupported questions prompt a clarification.
 
-For the included email workflow, point `SUPPLYGUARD_EMAIL_REFERENCE_DB_PATH` to a read-only SupplyGuard ERP SQLite reference and `SUPPLYGUARD_EMAIL_AGREEMENTS_DIR` to its agreement register and PDFs. The email workflow stores approvals in `supplyguard_email_workflow.sqlite` beside the dashboard database. For a separate email workflow service, set `SUPPLYGUARD_EMAIL_WORKFLOW_API_URL` and `SUPPLYGUARD_EMAIL_WORKFLOW_API_KEY`. A fresh clone starts without a mailbox or pending replies.
+The built-in email workflow uses the bundled synthetic PO reference by default. Override it with `SUPPLYGUARD_EMAIL_REFERENCE_DB_PATH` and set `SUPPLYGUARD_EMAIL_AGREEMENTS_DIR` for a different set of agreements. The email workflow stores approvals in `supplyguard_email_workflow.sqlite` beside the dashboard database. For a separate email workflow service, set `SUPPLYGUARD_EMAIL_WORKFLOW_API_URL` and `SUPPLYGUARD_EMAIL_WORKFLOW_API_KEY`. A fresh clone starts without a mailbox or pending replies.
 
 Set a separate, random `SUPPLYGUARD_CHAT_HANDOFF_API_KEY` server-side for the configured chat operator. The operator uses it to prepare verified Gmail previews and record receipts. The reviewer's approval key stays in the website flow. The chat confirms that the approved text and original thread match the Gmail draft before sending. A reply can be claimed once, and Google Cloud setup is optional for this handoff. See the [email workflow API](docs/PROJECT_STRUCTURE.md#supplier-email-approval).
+
+### Three sample MSA approvals
+
+Open **New disruption** and choose one of the sample receipts. The page finds the agreement linked to the PO and cites its PDF. The three cases use the generated [ALPHA, BETA, and GAMMA agreements](sourcing_demo/data/erp_agreements/contracts).
+
+| Agreement | PO | Calculated penalty | Backup cost |
+| --- | --- | ---: | ---: |
+| ALPHA | PO-000017 | ₹6,00,000.00 | ₹0.00 |
+| BETA | PO-000011 | ₹86,041.49 | ₹0.00 |
+| GAMMA | PO-000014 | ₹4,35,000.00 | ₹0.00 |
+
+With the app running locally and `SUPPLYGUARD_CHAT_HANDOFF_API_KEY` set to the same value in the app and terminal, run `python -m sourcing_demo.scripts.seed_msa_samples`. The command calculates the three cases and places each full reply and its review in **Approvals**. **Approve sample reply** records approval in the local database. Sample replies have no mail transport.
+
+Run `python -m unittest discover -s tests` to verify the sample queue and reply behavior.
 
 ## Troubleshooting
 

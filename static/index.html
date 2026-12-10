@@ -81,26 +81,33 @@ table{width:100%;border-collapse:collapse}th{text-align:left;color:#8995a8;font-
    <div class="panel" id="detailPanel" style="display:none"><div class="panelhead"><h3>Incident details</h3><button class="btn small" onclick="document.getElementById('detailPanel').style.display='none'">Close</button></div><div id="detailContent"></div></div>
   </section>
   <section class="page" id="page-new">
-   <div class="heading"><div><div class="eyebrow">INTAKE & TRIAGE</div><h1>Register a disruption</h1><p class="sub">Submit a supplier alert and optional corroborating sources for analysis.</p></div><span class="status info">POST /api/v1/incidents/ingest</span></div>
-   <div class="columns"><div class="panel"><div class="panelhead"><h3>Disruption notice</h3><span class="status info">Required</span></div>
+   <div class="heading"><div><h1>Register a disruption</h1><p class="sub">Enter the affected purchase order and delivery evidence. SupplyGuard reads the agreement linked to that PO in the ERP.</p></div></div>
+   <div class="columns"><div class="panel"><div class="panelhead"><h3>Purchase order and delivery evidence</h3></div>
     <form id="incidentForm" onsubmit="submitIncident(event)"><div class="formgrid">
-     <div class="field full"><label>Notice text *</label><textarea id="noticeText" required>Supplier SUP-B reports product PRD-001 delayed by 7 days due to port disruption.</textarea><span class="hint">Paste an email, logistics alert or extracted PDF text. The demo parser looks for supplier ID, product ID and delay days.</span></div>
-     <div class="field"><label>Source name</label><input id="sourceName" value="supplier_notice.txt"></div>
-     <div class="field"><label>Source authority</label><select id="sourceType"><option>UNVERIFIED</option><option>SUPPLIER</option><option>ERP</option><option>OFFICIAL</option></select></div>
-     <div class="field"><label>Source date</label><input id="sourceDate" type="date" value="2026-12-10"></div>
-     <div class="field"><label>Supplier ID (optional)</label><input id="supplierId" placeholder="SUP-B"></div>
-     <div class="field"><label>Product ID (optional)</label><input id="productId" placeholder="PRD-001"></div>
-     <div class="field"><label>Delay days (optional)</label><input id="delayDays" type="number" min="0" placeholder="Extract from notice"></div>
-     <div class="field"><label>Backup delivery deadline (days)</label><input id="deadline" type="number" min="0" value="16" required></div>
-     <div class="field full"><label>Additional source text (optional)</label><textarea id="additionalText" placeholder="Example: Official port authority notice confirms a 7-day closure…"></textarea></div>
-     <div class="field"><label>Additional source name</label><input id="additionalName" value="port_authority_notice.txt"></div>
-     <div class="field"><label>Additional source authority</label><select id="additionalType"><option>OFFICIAL</option><option>ERP</option><option>SUPPLIER</option><option>UNVERIFIED</option></select></div>
-     <div class="field"><label>Additional source date</label><input id="additionalDate" type="date"></div>
-    </div><div class="divider"></div><div class="callout">The backend retrieves penalty rules from its demo contract corpus. Do not enter financial terms here; replace demo MSAs with official contracts for accurate results.</div><div style="display:flex;justify-content:flex-end;margin-top:17px"><button class="btn primary" id="submitBtn">Analyze disruption →</button></div></form>
+     <div class="field"><label for="linkedPoId">Purchase order</label><input id="linkedPoId" placeholder="PO-000017" maxlength="53" required></div>
+     <div class="field"><label for="sourceDate">Assessment date (IST)</label><input id="sourceDate" type="date" required></div>
+     <div class="field full"><label for="noticeText">Notice or receipt evidence</label><textarea id="noticeText" maxlength="12000" required></textarea></div>
+     <div class="field"><label for="sourceName">Evidence reference</label><input id="sourceName" placeholder="Delivery receipt or notice ID" maxlength="512" required></div>
+     <div class="field"><label for="sourceType">Source authority</label><select id="sourceType"><option>UNVERIFIED</option><option>SUPPLIER</option><option>ERP</option><option>OFFICIAL</option></select></div>
+     <div class="field"><label for="arrivalKind">Delivery evidence</label><select id="arrivalKind"><option value="">Date unknown</option><option value="REPORTED_RECEIPT">Reported receipt</option><option value="ESTIMATED_ARRIVAL">Estimated arrival</option></select></div>
+     <div class="field"><label for="arrivalDay">Delivery date</label><input id="arrivalDay" type="date" disabled></div>
+     <div class="field"><label for="outstandingUnits">Verified outstanding units (optional)</label><input id="outstandingUnits" type="number" min="0" step="1"></div>
+     <div class="field"><span>Evidence confirmations</span><label><input id="fullQuantity" type="checkbox" disabled> The delivery date covers the full order</label><label><input id="noClaim" type="checkbox"> Verified that no force majeure claim was made</label></div>
+    </div><div style="display:flex;justify-content:flex-end;margin-top:17px"><button class="btn primary" id="submitBtn">Analyze disruption</button></div></form>
    </div>
-   <div><div class="panel"><div class="panelhead"><h3>Processing pipeline</h3></div><div class="activity"><div class="bubble">1</div><div><b>Extract signals</b><small>Supplier, product, delay and source metadata</small></div></div><div class="activity"><div class="bubble">2</div><div><b>Resolve conflicts</b><small>Authority and recency-based source selection</small></div></div><div class="activity"><div class="bubble">3</div><div><b>Match affected POs</b><small>Find open purchase orders in mock ERP</small></div></div><div class="activity"><div class="bubble">4</div><div><b>Ground SLA terms</b><small>Retrieve contract clause evidence</small></div></div><div class="activity"><div class="bubble">5</div><div><b>Calculate & mitigate</b><small>Decimal penalty and backup supplier optimization</small></div></div><div class="activity"><div class="bubble">6</div><div><b>Human approval</b><small>Pause if exposure or confidence breaches threshold</small></div></div></div>
-    <div class="panel"><h3 style="margin-top:0">Idempotency protection</h3><p class="sub">A unique request key is generated automatically for each submission to avoid accidental duplicate processing.</p><span class="status done">Enabled in API</span></div></div></div>
-   <div class="panel" id="submitResult" style="display:none"><div class="panelhead"><h3>Analysis response</h3><button class="btn small" onclick="showPage('incidents')">Open incident register</button></div><div id="submitStatus"></div><pre class="resultbox" id="submitJson"></pre></div>
+   <div class="panel"><div class="panelhead"><h3>Sample contract cases</h3></div>
+    <p class="sub">Load a fictional receipt to try one of the three agreements.</p>
+    <div class="approval-controls">
+     <button class="btn" type="button" onclick="loadAgreementExample('ALPHA')">MSA-ALPHA</button>
+     <button class="btn" type="button" onclick="loadAgreementExample('BETA')">MSA-BETA</button>
+     <button class="btn" type="button" onclick="loadAgreementExample('GAMMA')">MSA-GAMMA</button>
+    </div>
+   </div></div>
+   <div class="panel" id="submitResult" hidden><div class="panelhead"><h3>Analysis response</h3><button class="btn small" onclick="showPage('incidents')">Open incident register</button></div>
+    <p id="submitStatus" role="status"></p>
+    <div id="submitContract" hidden><h4 id="submitAgreement"></h4><p id="submitFinancial"></p><p id="submitEvidence"></p></div>
+    <details class="approval-details"><summary>Full report and clause citations</summary><pre class="resultbox" id="submitJson"></pre></details>
+   </div>
   </section>
   <section class="page" id="page-approvals">
    <div class="heading"><div><h1>Approval queue</h1><p class="sub">Review pending supplier replies and incident decisions.</p></div><span class="status paused" id="queueBadge">0 incidents</span></div>
@@ -125,6 +132,16 @@ table{width:100%;border-collapse:collapse}th{text-align:left;color:#8995a8;font-
     <p id="emailApprovalStatus" role="status" aria-live="polite"></p>
     <div id="emailApprovalCase" hidden>
      <h4 id="emailCaseHeading" tabindex="-1"></h4><p id="emailCaseSummary"></p>
+     <div class="approval-details" id="emailLlmReview" hidden>
+      <h4>LLM review for the approver</h4>
+      <dl id="emailLlmFacts">
+       <dt>Model penalty</dt><dd id="emailPenaltyFact"></dd>
+       <dt>Model backup cost</dt><dd id="emailBackupFact"></dd>
+      </dl>
+      <p id="emailPenaltyStudy"></p>
+      <p id="emailBackupStudy"></p>
+      <p id="emailReplyRationale"></p>
+     </div>
      <details class="approval-details"><summary>Full analysis and evidence</summary><pre class="resultbox" id="emailCaseReport"></pre></details>
      <form id="emailDecision" hidden>
       <div class="divider"></div>
@@ -153,13 +170,15 @@ table{width:100%;border-collapse:collapse}th{text-align:left;color:#8995a8;font-
       <div class="divider"></div>
       <h4>Supplier reply</h4>
       <p id="emailDeliveryHelp"></p>
+      <p id="sampleReplySubject" hidden></p>
       <dl id="emailEnvelope" hidden>
        <dt>From</dt><dd id="emailFrom"></dd><dt>To</dt><dd id="emailTo"></dd><dt>Subject</dt><dd id="emailSubject"></dd>
       </dl>
       <div class="field"><label for="emailReplyBody">Full reply</label><textarea id="emailReplyBody" rows="11" maxlength="12000"></textarea></div>
       <div class="approval-controls"><button class="btn" type="button" id="prepareEmail">Verify recipient and preview</button>
        <button class="btn primary" type="button" id="approveAndSendEmail" hidden>Approve and send</button>
-       <button class="btn primary" type="button" id="approveChatEmail" hidden>Approve for ChatGPT</button>
+       <button class="btn primary" type="button" id="approveChatEmail" hidden>Approve for AI</button>
+       <button class="btn primary" type="button" id="approveSampleReply" hidden>Approve sample reply</button>
        <button class="btn" type="button" id="reconcileEmail" hidden>Check Gmail for delivery</button>
       </div>
       <p id="emailDeliveryReceipt" role="status"></p>
@@ -228,7 +247,7 @@ table{width:100%;border-collapse:collapse}th{text-align:left;color:#8995a8;font-
  </div>
 </main></div><div class="toast" id="toast"></div>
 <script src="/assets/incidents.js"></script>
-<script src="/assets/approvals.js?v=reply-review" defer></script>
+<script src="/assets/approvals.js?v=sample-review" defer></script>
 <script>
 const $=id=>document.getElementById(id);
 function toast(t){$('toast').textContent=t;$('toast').classList.add('show');setTimeout(()=>$('toast').classList.remove('show'),2800)}
@@ -243,15 +262,88 @@ function showPage(name){
     if(name==='what-if'&&!$('whatIfFrame').hasAttribute('src'))$('whatIfFrame').src='/what-if-demo/';
 }
 document.querySelectorAll('.nav').forEach(n=>n.addEventListener('click',event=>{event.preventDefault();showPage(n.dataset.page)}));
-function money(v){let n=Number(v||0);return '₹'+n.toLocaleString('en-IN',{maximumFractionDigits:2})}
+if (new URLSearchParams(location.search).get('page') === 'new') showPage('new');
+function money(v){if(v==null)return 'Undetermined';let n=Number(v||0);return '₹'+n.toLocaleString('en-IN',{maximumFractionDigits:2})}
 function short(id){return id?String(id).slice(0,8).toUpperCase():'—'}
 function statusClass(s){return s==='COMPLETED'?'done':s==='PAUSED_HITL_REQUIRED'?'paused':'failed'}
-async function submitIncident(e){e.preventDefault();let btn=$('submitBtn');btn.disabled=true;btn.textContent='Analyzing…';
-let body={notice_text:$('noticeText').value,source_name:$('sourceName').value,source_type:$('sourceType').value,source_date:$('sourceDate').value||null,supplier_id:$('supplierId').value||null,product_id:$('productId').value||null,delay_days:$('delayDays').value===''?null:Number($('delayDays').value),required_delivery_days:Number($('deadline').value),additional_sources:[]};
-if($('additionalText').value.trim())body.additional_sources.push({text:$('additionalText').value,source_name:$('additionalName').value,source_type:$('additionalType').value,source_date:$('additionalDate').value||null});
-try{let key='sg-'+crypto.randomUUID();let res=await fetch('/api/v1/incidents/ingest',{method:'POST',headers:{'Content-Type':'application/json','Idempotency-Key':key},body:JSON.stringify(body)});let data=await res.json();if(!res.ok)throw new Error(data.detail?JSON.stringify(data.detail):JSON.stringify(data));addReport(data,body.notice_text);$('submitResult').style.display='block';$('submitStatus').innerHTML='<span class="status '+statusClass(data.status)+'">'+data.status+'</span> &nbsp; <span class="muted">Incident '+data.incident_id+'</span>';$('submitJson').textContent=JSON.stringify(data,null,2);toast('Incident analyzed successfully');}
-catch(err){$('submitResult').style.display='block';$('submitStatus').innerHTML='<span class="status failed">REQUEST FAILED</span>';$('submitJson').textContent=String(err);toast('Could not process incident — check backend logs')}
-finally{btn.disabled=false;btn.textContent='Analyze disruption →'}}
+const agreementExamples = {
+    ALPHA: {po: 'PO-000017', receipt: '2026-10-26'},
+    BETA: {po: 'PO-000011', receipt: '2026-09-13'},
+    GAMMA: {po: 'PO-000014', receipt: '2026-08-23'},
+};
+function syncDeliveryFields() {
+    const hasDate = Boolean($('arrivalKind').value);
+    $('arrivalDay').disabled = !hasDate;
+    $('arrivalDay').required = hasDate;
+    $('fullQuantity').disabled = !hasDate;
+    if (!hasDate) {
+        $('arrivalDay').value = '';
+        $('fullQuantity').checked = false;
+    }
+}
+$('arrivalKind').addEventListener('change', syncDeliveryFields);
+const indiaDate = new Intl.DateTimeFormat('en-CA', {timeZone:'Asia/Kolkata', year:'numeric', month:'2-digit', day:'2-digit'}).formatToParts(new Date());
+const datePart = type => indiaDate.find(part => part.type === type).value;
+$('sourceDate').value = `${datePart('year')}-${datePart('month')}-${datePart('day')}`;
+function loadAgreementExample(id) {
+    const {po, receipt} = agreementExamples[id];
+    $('linkedPoId').value = po;
+    $('sourceDate').value = receipt;
+    $('noticeText').value = `Synthetic receipt for ${po}. The receiving record confirms the full order arrived on ${receipt}. No force majeure claim was made.`;
+    $('sourceName').value = `DEMO-RECEIPT-${po}`;
+    $('sourceType').value = 'ERP';
+    $('arrivalKind').value = 'REPORTED_RECEIPT';
+    syncDeliveryFields();
+    $('arrivalDay').value = receipt;
+    $('outstandingUnits').value = '0';
+    $('fullQuantity').checked = true;
+    $('noClaim').checked = true;
+}
+let activeSubmission;
+async function submitIncident(event) {
+    event.preventDefault();
+    const btn = $('submitBtn');
+    btn.disabled = true;
+    btn.textContent = 'Analyzing…';
+    $('submitResult').hidden = false;
+    $('submitContract').hidden = true;
+    $('submitStatus').textContent = 'Reading the ERP record and checking the linked MSA…';
+    $('submitJson').textContent = '';
+    const payload = JSON.stringify({
+        po_id: $('linkedPoId').value, notice_text: $('noticeText').value, source_name: $('sourceName').value,
+        source_type: $('sourceType').value, as_of_ist: $('sourceDate').value,
+        arrival_day: $('arrivalDay').value || null, arrival_kind: $('arrivalKind').value || null,
+        complete_quantity_confirmed: $('fullQuantity').checked,
+        outstanding_units: $('outstandingUnits').value === '' ? null : $('outstandingUnits').valueAsNumber,
+        no_relief_claim_confirmed: $('noClaim').checked,
+    });
+    if (activeSubmission?.payload !== payload) activeSubmission = {payload, key: crypto.randomUUID()};
+    try {
+        const response = await fetch('/api/v1/incidents/ingest-linked', {
+            method: 'POST', headers: {'Content-Type': 'application/json', 'Idempotency-Key': activeSubmission.key},
+            body: payload,
+        });
+        const data = await response.json();
+        if (!response.ok) throw new Error(Array.isArray(data.detail) ? data.detail.map(field => field.msg).join(' ') : data.detail);
+        activeSubmission = null;
+        addReport(data, JSON.parse(payload).notice_text);
+        const financial = data.financial_breakdown;
+        const penalty = financial.per_po_penalties[0];
+        $('submitStatus').textContent = data.status === 'COMPLETED' ? 'Assessment saved.' : 'Assessment saved for review.';
+        $('submitAgreement').textContent = `${penalty.po_id} · ${penalty.agreement_id} v${penalty.agreement_version}`;
+        const basis = penalty.status === 'PROJECTED' ? 'Projected penalty' : 'Contract penalty';
+        const exposure = financial.exposure_is_lower_bound ? 'Exposure lower bound' : 'Exposure';
+        $('submitFinancial').textContent = `${basis} ${money(financial.base_penalty)} · Backup cost ${money(financial.backup_cost)} · ${exposure} ${money(financial.total_exposure)}`;
+        $('submitEvidence').textContent = `${data.summary} ${data.next_action}`;
+        $('submitContract').hidden = false;
+        $('submitJson').textContent = JSON.stringify(data, null, 2);
+    } catch (error) {
+        $('submitStatus').textContent = error.message || 'Could not analyze the disruption.';
+    } finally {
+        btn.disabled = false;
+        btn.textContent = 'Analyze disruption';
+    }
+}
 let pendingReplyCount = null;
 function updateApprovalCount(count = pendingReplyCount){
     pendingReplyCount = count;

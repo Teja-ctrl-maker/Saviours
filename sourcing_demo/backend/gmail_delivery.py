@@ -15,6 +15,7 @@ from .erp_reference import canonical
 from .gmail_transport import GmailId, GmailParent, GmailReceipt, GmailTransport, GmailUnavailable
 from .incident_store import RevisionConflict, fingerprint
 from .intake_models import IntakeModel, NonBlank
+from .supplier_reply import reply_review_evidence
 
 _SOURCE = re.compile(r"Gmail message ([A-Za-z0-9_-]{1,128})")
 _SCHEMA = """
@@ -45,10 +46,20 @@ class ChatDraftReference(IntakeModel):
     message_id: GmailId
 
 
+class LlmReplyReview(IntakeModel):
+    evidence_hash: PlanHash
+    penalty_status: Annotated[NonBlank, Field(max_length=64)]
+    backup_status: Annotated[NonBlank, Field(max_length=64)]
+    penalty_analysis: Annotated[NonBlank, Field(max_length=1400)]
+    backup_analysis: Annotated[NonBlank, Field(max_length=1400)]
+    reply_rationale: Annotated[NonBlank, Field(max_length=1200)]
+
+
 class PrepareGmailDelivery(IntakeModel):
     checkpoint_id: Annotated[NonBlank, Field(max_length=128)]
     chat_parent: GmailParent | None = None
     chat_draft: ChatDraftReference | None = None
+    llm_review: LlmReplyReview | None = None
     reply_body: Annotated[str, Field(max_length=12000)] | None = None
     replace_plan_hash: PlanHash | None = None
 
@@ -154,6 +165,15 @@ class GmailDelivery:
             raise InconsistentEvidence("The proposed Gmail message differs from the report evidence.")
         if request.chat_draft and not request.chat_parent:
             raise InconsistentEvidence("A ChatGPT draft must match a verified original message.")
+        review = request.llm_review
+        if review:
+            if not request.chat_parent or request.reply_body is None:
+                raise InconsistentEvidence("Provide the ChatGPT reply and its original message with the LLM review.")
+            evidence = reply_review_evidence(workflow)
+            if (review.evidence_hash != evidence["evidence_hash"] or review.penalty_status != evidence["penalty"]["status"]
+                    or review.backup_status != evidence["backup"]["status"]):
+                raise RevisionConflict("The LLM review does not match the saved penalty and backup assessment.")
+        review_data = review.model_dump(mode="json") if review else None
         draft = request.chat_draft.model_dump(mode="json") if request.chat_draft else None
         provider = "chatgpt" if request.chat_parent else "gmail_api"
 
@@ -167,9 +187,10 @@ class GmailDelivery:
             if request.replace_plan_hash:
                 if provider != "chatgpt" or request.reply_body is None:
                     raise InconsistentEvidence("A replacement must contain the new ChatGPT Gmail reply.")
-                return self._replace_pending_chat(run_id, request.replace_plan_hash, body, draft)
+                return self._replace_pending_chat(run_id, request.replace_plan_hash, body, draft, review_data)
             if ((request.reply_body is not None and saved["plan"]["body"] != request.reply_body)
-                    or (draft is not None and saved["plan"].get("chat_draft") != draft)):
+                    or (draft is not None and saved["plan"].get("chat_draft") != draft)
+                    or (review_data is not None and saved["plan"].get("llm_review") != review_data)):
                 raise RevisionConflict("A different exact reply is already prepared. Reload the saved preview.")
             return saved
         if request.replace_plan_hash:
@@ -184,6 +205,8 @@ class GmailDelivery:
                 "parent": parent.model_dump(mode="json"), "subject": subject, "body": body}
         if draft is not None:
             plan["chat_draft"] = draft
+        if review_data is not None:
+            plan["llm_review"] = review_data
         digest = _bind_plan(plan)
         with self._write() as db:
             db.execute("""
@@ -197,19 +220,26 @@ class GmailDelivery:
                 raise RevisionConflict("A different Gmail reply was already prepared for this run.")
             return self._view(row)
 
-    def _replace_pending_chat(self, run_id: str, expected_hash: str, body: str, draft: dict | None) -> dict:
+    def _replace_pending_chat(self, run_id: str, expected_hash: str, body: str, draft: dict | None,
+                              review: dict | None) -> dict:
         with self._write() as db:
             saved = self._view(self._row(db, run_id))
             if saved["status"] != "PENDING_APPROVAL" or saved["plan_hash"] != expected_hash:
                 raise RevisionConflict("The reply is no longer the pending preview. Reload it before making changes.")
             old_draft = saved["plan"].get("chat_draft")
-            if saved["plan"]["body"] == body and (draft is None or draft == old_draft):
+            old_review = saved["plan"].get("llm_review")
+            body_changed = saved["plan"]["body"] != body
+            if not body_changed and (draft is None or draft == old_draft) and (review is None or review == old_review):
                 return saved
             if old_draft is not None and draft is None:
                 raise InconsistentEvidence("Verify the revised Gmail draft before replacing the preview.")
+            if old_review is not None and review is None and body_changed:
+                raise InconsistentEvidence("Review the penalty and backup evidence for the revised reply.")
             plan = dict(saved["plan"], body=body)
             if draft is not None:
                 plan["chat_draft"] = draft
+            if review is not None:
+                plan["llm_review"] = review
             plan.pop("outbound_message_id")
             digest = _bind_plan(plan)
             try:

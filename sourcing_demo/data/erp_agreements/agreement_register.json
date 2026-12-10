@@ -1,0 +1,265 @@
+{
+  "currency": "INR",
+  "agreements": {
+    "MSA-ALPHA": {
+      "agreement_id": "MSA-ALPHA",
+      "version": "1.0",
+      "effective_from": "2026-07-01",
+      "effective_through": "2026-12-31",
+      "currency": "INR",
+      "agreement_pdf": "contracts/msa-alpha.pdf",
+      "terms": {
+        "penalty_type": "fixed_daily",
+        "grace_days": 2,
+        "rate_inr": "60000.00",
+        "cap_inr": "600000.00",
+        "force_majeure": {
+          "events": [
+            "government_port_closure",
+            "extreme_weather"
+          ],
+          "evidence_issuers": [
+            "port_authority",
+            "carrier"
+          ],
+          "notice_days": 2
+        }
+      },
+      "clause_references": {
+        "agreement_applicability": {
+          "document": "contracts/msa-alpha.pdf",
+          "page": 1,
+          "section": "1.1",
+          "quote": "Use MSA-ALPHA version 1.0 for a purchase order carrying that contract ID and dated 2026-07-01 through 2026-12-31, inclusive. The buyer is the procuring entity identified by that order and the supplier is the supplier identified on that order. The purchase-order contract field determines the agreement. The supplier master is supporting cross-check evidence. A signed amendment expressly covering the purchase order takes precedence. The remedy terms continue to apply to eligible orders after the issue window ends."
+        },
+        "currency": {
+          "document": "contracts/msa-alpha.pdf",
+          "page": 1,
+          "section": "1.2",
+          "quote": "Amounts are denominated in Indian rupees (INR). Use the unit price and ordered quantity recorded on the applicable purchase order for any line-value calculation. Settle the Section 2 remedy to two decimal places."
+        },
+        "arrival_and_delay": {
+          "document": "contracts/msa-alpha.pdf",
+          "page": 2,
+          "section": "2.1",
+          "quote": "Arrival means complete delivery of the ordered quantity at the plant on the purchase order. For partial receipts, use the date the last outstanding units arrived. While those units remain outstanding, a documented forecast for complete delivery may be used for a projected calculation. Use recorded complete receipt for an actual-basis calculation. Days late equal the applicable arrival date minus the committed deadline, floored at zero. Use Indian Standard Time calendar dates. Without a documented actual or forecast complete arrival date, defer the calculation."
+        },
+        "grace_and_chargeable_days": {
+          "document": "contracts/msa-alpha.pdf",
+          "page": 2,
+          "section": "2.2",
+          "quote": "Deduct admitted days under Section 3.4 from days late, then deduct 2 calendar days of grace. Chargeable days equal the result floored at zero. Apply grace once per purchase order."
+        },
+        "rate_and_basis": {
+          "document": "contracts/msa-alpha.pdf",
+          "page": 2,
+          "section": "2.3",
+          "quote": "Multiply the number of chargeable days by INR 60000.00. Apply the rate once per purchase order. The ordered quantity and purchase-order value do not change this daily rate."
+        },
+        "cap_and_rounding": {
+          "document": "contracts/msa-alpha.pdf",
+          "page": 2,
+          "section": "2.4",
+          "quote": "The cap is INR 600000.00 per purchase order. Take the lower of the uncapped damages and the cap. Round that amount once per purchase order to INR 0.01. Round an exact half-paisa upward."
+        },
+        "force_majeure_event": {
+          "document": "contracts/msa-alpha.pdf",
+          "page": 3,
+          "section": "3.1",
+          "quote": "The eligible events under this agreement are government port closure or extreme weather. All other events are excluded. An eligible event must have affected the delivery obligation identified by the purchase order."
+        },
+        "force_majeure_evidence": {
+          "document": "contracts/msa-alpha.pdf",
+          "page": 3,
+          "section": "3.2",
+          "quote": "The claim record must cite a written document from a port authority or carrier. It must identify the issuer, event, onset date, affected purchase order or route, and calendar days directly attributable to that disruption. Record when the buyer received the notice and identify the affected purchase order, including when the document identifies a route."
+        },
+        "force_majeure_notice": {
+          "document": "contracts/msa-alpha.pdf",
+          "page": 3,
+          "section": "3.3",
+          "quote": "Notice is timely when the buyer's receipt date minus the event onset date is between 0 and 2 calendar days, inclusive. Interpret both dates in Indian Standard Time. Onset is day zero."
+        },
+        "force_majeure_admitted_days": {
+          "document": "contracts/msa-alpha.pdf",
+          "page": 3,
+          "section": "3.4",
+          "quote": "If the conditions in Sections 3.1 through 3.3 are satisfied, admit the lesser of documented attributable days and days late. An explicitly absent claim or a claim found ineligible admits zero days. When an asserted claim lacks evidence needed to determine eligibility, defer the final penalty and identify the missing evidence."
+        }
+      }
+    },
+    "MSA-BETA": {
+      "agreement_id": "MSA-BETA",
+      "version": "1.0",
+      "effective_from": "2026-07-01",
+      "effective_through": "2026-12-31",
+      "currency": "INR",
+      "agreement_pdf": "contracts/msa-beta.pdf",
+      "terms": {
+        "penalty_type": "percentage_daily",
+        "grace_days": 1,
+        "daily_rate_fraction": "0.02",
+        "cap_fraction": "0.12",
+        "force_majeure": {
+          "events": [
+            "government_port_closure"
+          ],
+          "evidence_issuers": [
+            "port_authority"
+          ],
+          "notice_days": 1
+        }
+      },
+      "clause_references": {
+        "agreement_applicability": {
+          "document": "contracts/msa-beta.pdf",
+          "page": 1,
+          "section": "1.1",
+          "quote": "Use MSA-BETA version 1.0 for a purchase order carrying that contract ID and dated 2026-07-01 through 2026-12-31, inclusive. The buyer is the procuring entity identified by that order and the supplier is the supplier identified on that order. The purchase-order contract field determines the agreement. The supplier master is supporting cross-check evidence. A signed amendment expressly covering the purchase order takes precedence. The remedy terms continue to apply to eligible orders after the issue window ends."
+        },
+        "currency": {
+          "document": "contracts/msa-beta.pdf",
+          "page": 1,
+          "section": "1.2",
+          "quote": "Amounts are denominated in Indian rupees (INR). Use the unit price and ordered quantity recorded on the applicable purchase order for any line-value calculation. Settle the Section 2 remedy to two decimal places."
+        },
+        "arrival_and_delay": {
+          "document": "contracts/msa-beta.pdf",
+          "page": 2,
+          "section": "2.1",
+          "quote": "Arrival means complete delivery of the ordered quantity at the plant on the purchase order. For partial receipts, use the date the last outstanding units arrived. While those units remain outstanding, a documented forecast for complete delivery may be used for a projected calculation. Use recorded complete receipt for an actual-basis calculation. Days late equal the applicable arrival date minus the committed deadline, floored at zero. Use Indian Standard Time calendar dates. Without a documented actual or forecast complete arrival date, defer the calculation."
+        },
+        "grace_and_chargeable_days": {
+          "document": "contracts/msa-beta.pdf",
+          "page": 2,
+          "section": "2.2",
+          "quote": "Deduct admitted days under Section 3.4 from days late, then deduct 1 calendar day of grace. Chargeable days equal the result floored at zero. Apply grace once per purchase order."
+        },
+        "rate_and_basis": {
+          "document": "contracts/msa-beta.pdf",
+          "page": 2,
+          "section": "2.3",
+          "quote": "The daily charge is 2 percent of the original purchase-order line value. The line value equals the original ordered quantity multiplied by the unit price in INR on that purchase order. Use the original quantity for an open or partially received order. Multiply the daily charge by the chargeable days. Exclude separate freight, tax, replacement purchases and other purchase orders from this rate basis."
+        },
+        "cap_and_rounding": {
+          "document": "contracts/msa-beta.pdf",
+          "page": 2,
+          "section": "2.4",
+          "quote": "The cap is 12 percent of the original purchase-order line value defined in Section 2.3. Take the lower of the uncapped damages and the cap. Round that amount once per purchase order to INR 0.01. Round an exact half-paisa upward."
+        },
+        "force_majeure_event": {
+          "document": "contracts/msa-beta.pdf",
+          "page": 3,
+          "section": "3.1",
+          "quote": "The eligible events under this agreement are government port closure. All other events are excluded. An eligible event must have affected the delivery obligation identified by the purchase order."
+        },
+        "force_majeure_evidence": {
+          "document": "contracts/msa-beta.pdf",
+          "page": 3,
+          "section": "3.2",
+          "quote": "The claim record must cite a written document from a port authority. It must identify the issuer, event, onset date, affected purchase order or route, and calendar days directly attributable to that disruption. Record when the buyer received the notice and identify the affected purchase order, including when the document identifies a route."
+        },
+        "force_majeure_notice": {
+          "document": "contracts/msa-beta.pdf",
+          "page": 3,
+          "section": "3.3",
+          "quote": "Notice is timely when the buyer's receipt date minus the event onset date is between 0 and 1 calendar days, inclusive. Interpret both dates in Indian Standard Time. Onset is day zero."
+        },
+        "force_majeure_admitted_days": {
+          "document": "contracts/msa-beta.pdf",
+          "page": 3,
+          "section": "3.4",
+          "quote": "If the conditions in Sections 3.1 through 3.3 are satisfied, admit the lesser of documented attributable days and days late. An explicitly absent claim or a claim found ineligible admits zero days. When an asserted claim lacks evidence needed to determine eligibility, defer the final penalty and identify the missing evidence."
+        }
+      }
+    },
+    "MSA-GAMMA": {
+      "agreement_id": "MSA-GAMMA",
+      "version": "1.0",
+      "effective_from": "2026-07-01",
+      "effective_through": "2026-12-31",
+      "currency": "INR",
+      "agreement_pdf": "contracts/msa-gamma.pdf",
+      "terms": {
+        "penalty_type": "marginal_daily_tiers",
+        "grace_days": 0,
+        "first_tier_days": 2,
+        "first_daily_rate_inr": "45000.00",
+        "later_daily_rate_inr": "115000.00",
+        "cap_inr": "1200000.00",
+        "force_majeure": {
+          "events": [
+            "extreme_weather"
+          ],
+          "evidence_issuers": [
+            "port_authority",
+            "carrier"
+          ],
+          "notice_days": 3
+        }
+      },
+      "clause_references": {
+        "agreement_applicability": {
+          "document": "contracts/msa-gamma.pdf",
+          "page": 1,
+          "section": "1.1",
+          "quote": "Use MSA-GAMMA version 1.0 for a purchase order carrying that contract ID and dated 2026-07-01 through 2026-12-31, inclusive. The buyer is the procuring entity identified by that order and the supplier is the supplier identified on that order. The purchase-order contract field determines the agreement. The supplier master is supporting cross-check evidence. A signed amendment expressly covering the purchase order takes precedence. The remedy terms continue to apply to eligible orders after the issue window ends."
+        },
+        "currency": {
+          "document": "contracts/msa-gamma.pdf",
+          "page": 1,
+          "section": "1.2",
+          "quote": "Amounts are denominated in Indian rupees (INR). Use the unit price and ordered quantity recorded on the applicable purchase order for any line-value calculation. Settle the Section 2 remedy to two decimal places."
+        },
+        "arrival_and_delay": {
+          "document": "contracts/msa-gamma.pdf",
+          "page": 2,
+          "section": "2.1",
+          "quote": "Arrival means complete delivery of the ordered quantity at the plant on the purchase order. For partial receipts, use the date the last outstanding units arrived. While those units remain outstanding, a documented forecast for complete delivery may be used for a projected calculation. Use recorded complete receipt for an actual-basis calculation. Days late equal the applicable arrival date minus the committed deadline, floored at zero. Use Indian Standard Time calendar dates. Without a documented actual or forecast complete arrival date, defer the calculation."
+        },
+        "grace_and_chargeable_days": {
+          "document": "contracts/msa-gamma.pdf",
+          "page": 2,
+          "section": "2.2",
+          "quote": "Deduct admitted days under Section 3.4 from days late, then deduct 0 calendar days of grace. Chargeable days equal the result floored at zero. Apply grace once per purchase order."
+        },
+        "rate_and_basis": {
+          "document": "contracts/msa-gamma.pdf",
+          "page": 2,
+          "section": "2.3",
+          "quote": "Multiply the first 2 chargeable days by INR 45000.00 per day. Multiply each chargeable day above 2 by INR 115000.00 per day. Add the two amounts. The higher rate applies only to days above 2."
+        },
+        "cap_and_rounding": {
+          "document": "contracts/msa-gamma.pdf",
+          "page": 2,
+          "section": "2.4",
+          "quote": "The cap is INR 1200000.00 per purchase order. Take the lower of the uncapped damages and the cap. Round that amount once per purchase order to INR 0.01. Round an exact half-paisa upward."
+        },
+        "force_majeure_event": {
+          "document": "contracts/msa-gamma.pdf",
+          "page": 3,
+          "section": "3.1",
+          "quote": "The eligible events under this agreement are extreme weather. All other events are excluded. An eligible event must have affected the delivery obligation identified by the purchase order."
+        },
+        "force_majeure_evidence": {
+          "document": "contracts/msa-gamma.pdf",
+          "page": 3,
+          "section": "3.2",
+          "quote": "The claim record must cite a written document from a port authority or carrier. It must identify the issuer, event, onset date, affected purchase order or route, and calendar days directly attributable to that disruption. Record when the buyer received the notice and identify the affected purchase order, including when the document identifies a route."
+        },
+        "force_majeure_notice": {
+          "document": "contracts/msa-gamma.pdf",
+          "page": 3,
+          "section": "3.3",
+          "quote": "Notice is timely when the buyer's receipt date minus the event onset date is between 0 and 3 calendar days, inclusive. Interpret both dates in Indian Standard Time. Onset is day zero."
+        },
+        "force_majeure_admitted_days": {
+          "document": "contracts/msa-gamma.pdf",
+          "page": 3,
+          "section": "3.4",
+          "quote": "If the conditions in Sections 3.1 through 3.3 are satisfied, admit the lesser of documented attributable days and days late. An explicitly absent claim or a claim found ineligible admits zero days. When an asserted claim lacks evidence needed to determine eligibility, defer the final penalty and identify the missing evidence."
+        }
+      }
+    }
+  }
+}

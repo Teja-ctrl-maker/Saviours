@@ -9,6 +9,7 @@
     const actionField = byId("emailDecisionAction");
     const approveSend = byId("approveAndSendEmail");
     const approveChat = byId("approveChatEmail");
+    const approveSample = byId("approveSampleReply");
     let review = null;
     let reviewKey = "";
     let busy = false;
@@ -35,8 +36,10 @@
         clearTimeout(refreshTimer);
         review = null;
         byId("emailApprovalCase").hidden = true;
+        byId("emailLlmReview").hidden = true;
         for (const id of ["emailCaseHeading", "emailCaseSummary", "emailCaseReport", "emailFrom", "emailTo",
-            "emailSubject", "emailDeliveryReceipt", "emailDeliveryHelp"]) byId(id).textContent = "";
+            "emailSubject", "emailDeliveryReceipt", "emailDeliveryHelp", "emailPenaltyFact", "emailBackupFact",
+            "emailPenaltyStudy", "emailBackupStudy", "emailReplyRationale", "sampleReplySubject"]) byId(id).textContent = "";
         byId("emailReplyBody").value = "";
         byId("emailReceiptLink").hidden = true;
         byId("emailReceiptLink").removeAttribute("href");
@@ -65,12 +68,12 @@
     }
 
     function renderQueue(replies) {
-        const rows = replies.map(({run_id, subject}) => {
+        const rows = replies.map(({run_id, subject, kind}) => {
             const row = document.createElement("tr");
             row.insertCell().textContent = subject;
             const status = document.createElement("span");
             status.className = "status paused";
-            status.textContent = "Awaiting approval";
+            status.textContent = kind === "sample" ? "Sample · awaiting approval" : "Awaiting approval";
             row.insertCell().append(status);
             const open = document.createElement("button");
             open.type = "button";
@@ -187,12 +190,27 @@
         const assessment = workflow.assessment;
         const order = assessment?.purchase_order;
         byId("emailApprovalCase").hidden = false;
-        byId("emailCaseHeading").textContent = order ? `${order.po_id} · ${order.company_name}` : "Email workflow";
+        byId("emailCaseHeading").textContent = order ? `${order.po_id} · ${order.company_name ?? order.plant_id}` : "Email workflow";
         const summary = [assessment?.response?.summary, assessment?.response?.next_action].filter(Boolean).join(" ");
         byId("emailCaseSummary").textContent = summary || workflow.status.replaceAll("_", " ").toLowerCase();
         // The reply panel shows the current preview. Keep the report focused on the underlying evidence.
         const evidenceReport = report && plan ? {...report, reply_draft: undefined} : report ?? workflow;
         byId("emailCaseReport").textContent = JSON.stringify(evidenceReport, null, 2);
+        const study = plan?.llm_review;
+        byId("emailLlmReview").hidden = !study;
+        if (study) {
+            const penalty = assessment.contract_penalty;
+            const backup = assessment.sourcing;
+            const rate = penalty.clause_references?.rate_and_basis;
+            const rule = rate ? ` · ${penalty.agreement_id} §${rate.section}` : "";
+            const moneyOrPending = value => value == null ? "Undetermined" : `INR ${value}`;
+            const allocations = backup.allocations.map(allocation => `${allocation.supplier_id} × ${allocation.units}`).join(" + ");
+            byId("emailPenaltyFact").textContent = `${moneyOrPending(penalty.penalty_inr)}${rule}`;
+            byId("emailBackupFact").textContent = [moneyOrPending(backup.backup_cost_inr), allocations].filter(Boolean).join(" · ");
+            byId("emailPenaltyStudy").textContent = study.penalty_analysis;
+            byId("emailBackupStudy").textContent = study.backup_analysis;
+            byId("emailReplyRationale").textContent = study.reply_rationale;
+        }
 
         decisionForm.hidden = workflow.status !== "PAUSED_HITL_REQUIRED";
         if (!decisionForm.hidden) {
@@ -210,22 +228,31 @@
 
         const direct = plan?.provider === "gmail_api";
         const chat = plan?.provider === "chatgpt";
+        const sample = plan?.provider === "sample";
         const draft = byId("emailReplyBody");
         byId("emailReply").hidden = !report?.reply_draft;
         draft.value = plan?.body ?? report?.reply_draft ?? "";
         draft.readOnly = Boolean(plan) || !delivery.direct_ready;
-        byId("emailEnvelope").hidden = !plan;
+        byId("emailEnvelope").hidden = !plan || sample;
+        byId("sampleReplySubject").hidden = !sample;
+        byId("sampleReplySubject").textContent = sample ? plan.subject : "";
         byId("emailFrom").textContent = plan?.parent?.mailbox ?? "";
         byId("emailTo").textContent = plan?.parent?.sender ?? "";
         byId("emailSubject").textContent = plan?.subject ?? "";
         byId("prepareEmail").hidden = Boolean(plan) || !delivery.direct_ready;
         approveSend.hidden = !(direct && delivery.direct_ready && ["PENDING_APPROVAL", "APPROVED"].includes(delivery.status));
-        approveChat.hidden = review.saved_chatgpt || !review.chat_handoff_ready || !chat || delivery.status !== "PENDING_APPROVAL";
+        approveChat.hidden = review.saved_chatgpt || !review.chat_handoff_ready || !chat || !study ||
+            delivery.status !== "PENDING_APPROVAL";
+        approveSample.hidden = !sample || delivery.status !== "PENDING_APPROVAL";
         byId("reconcileEmail").hidden = !(direct && delivery.direct_ready &&
             ["SENDING", "RECONCILIATION_REQUIRED"].includes(delivery.status));
         const help = byId("emailDeliveryHelp");
         if (review.saved_chatgpt) {
             help.textContent = "Saved ChatGPT output from the original procurement test.";
+        } else if (sample) {
+            help.textContent = "This fictional receipt has no email recipient. Approval records your review on this page.";
+        } else if (chat && !study && delivery.status === "PENDING_APPROVAL") {
+            help.textContent = "Waiting for ChatGPT to review the penalty and backup evidence before you approve this reply.";
         } else if (chat) {
             help.textContent = "Review the complete message and verified recipient. Your approval authorizes ChatGPT to send this exact reply.";
         } else if (review.chat_handoff_ready && !delivery.direct_ready) {
@@ -238,6 +265,7 @@
         }
         byId("emailDeliveryReceipt").textContent = delivery.status === "SENT"
             ? `Gmail confirmed the reply in the original thread. Message ID ${delivery.sent_message_id}.`
+            : delivery.status === "SAMPLE_APPROVED" ? "Sample reply approved. No email was sent."
             : chat && delivery.status === "APPROVED"
                 ? "Approved. ChatGPT can now send this reply through its Gmail connection."
             : ["SENDING", "RECONCILIATION_REQUIRED"].includes(delivery.status)
@@ -342,6 +370,7 @@
     });
     approveSend.addEventListener("click", () => { void submit("send", {plan_hash: review.delivery.plan_hash}); });
     approveChat.addEventListener("click", () => { void submit("approve-chat", {plan_hash: review.delivery.plan_hash}); });
+    approveSample.addEventListener("click", () => { void submit("approve-sample", {plan_hash: review.delivery.plan_hash}); });
     byId("reconcileEmail").addEventListener("click", () => { void submit("reconcile", {}); });
     byId("lockEmailApproval").addEventListener("click", lock);
 
@@ -380,6 +409,15 @@
         byId("incidentApprovalTitle").textContent = `Review incident ${short(saved.incident_id)}`;
         byId("incidentApprovalReport").textContent = JSON.stringify(saved.report, null, 2);
         incidentForm.hidden = false;
+        if (saved.report.purchase_order) {
+            review.options = [];
+            incidentSubmit.textContent = "Approve incident";
+            incidentSubmit.disabled = saved.report.review?.reasons?.includes("INCOMPLETE_FINANCIAL_EVIDENCE") ?? false;
+            backupSummary.textContent = incidentSubmit.disabled
+                ? "Complete the delivery evidence before approving this assessment." : "";
+            byId("incidentApprovalKey").focus();
+            return;
+        }
         backupSummary.textContent = "Loading feasible supplier plans…";
         incidentSubmit.textContent = "Approve incident";
         incidentSubmit.disabled = true;
