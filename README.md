@@ -151,6 +151,8 @@ Open **Approvals → Review incident** and choose a **Backup supplier plan**. Ea
 
 In **Approvals**, enter the key and select **Unlock queue**. Choose **Review reply** to see the sender, recipient, subject, and full supplier message. **Approve for ChatGPT** authorizes only the version on screen. Once approved, the reply leaves the pending queue. The workflow keeps its history and shows the delivery receipt when the connected chat records it.
 
+Supplier drafts answer supported questions about dates, quantities, receipts, and other order details before asking for missing evidence. The draft uses the cited notice and the verified PO facts. Unsupported questions prompt a clarification.
+
 For the included email workflow, point `SUPPLYGUARD_EMAIL_REFERENCE_DB_PATH` to a read-only SupplyGuard ERP SQLite reference and `SUPPLYGUARD_EMAIL_AGREEMENTS_DIR` to its agreement register and PDFs. The email workflow stores approvals in `supplyguard_email_workflow.sqlite` beside the dashboard database. For a separate email workflow service, set `SUPPLYGUARD_EMAIL_WORKFLOW_API_URL` and `SUPPLYGUARD_EMAIL_WORKFLOW_API_KEY`. A fresh clone starts without a mailbox or pending replies.
 
 Set a separate, random `SUPPLYGUARD_CHAT_HANDOFF_API_KEY` server-side for the configured chat operator. The operator uses it to prepare verified Gmail previews and record receipts. The reviewer's approval key stays in the website flow. The chat confirms that the approved text and original thread match the Gmail draft before sending. A reply can be claimed once, and Google Cloud setup is optional for this handoff. See the [email workflow API](docs/PROJECT_STRUCTURE.md#supplier-email-approval).

@@ -183,13 +183,16 @@
     function render() {
         const {workflow, delivery} = review;
         const report = workflow.report;
+        const plan = delivery.plan;
         const assessment = workflow.assessment;
         const order = assessment?.purchase_order;
         byId("emailApprovalCase").hidden = false;
         byId("emailCaseHeading").textContent = order ? `${order.po_id} · ${order.company_name}` : "Email workflow";
         const summary = [assessment?.response?.summary, assessment?.response?.next_action].filter(Boolean).join(" ");
         byId("emailCaseSummary").textContent = summary || workflow.status.replaceAll("_", " ").toLowerCase();
-        byId("emailCaseReport").textContent = JSON.stringify(report ?? workflow, null, 2);
+        // The reply panel shows the current preview. Keep the report focused on the underlying evidence.
+        const evidenceReport = report && plan ? {...report, reply_draft: undefined} : report ?? workflow;
+        byId("emailCaseReport").textContent = JSON.stringify(evidenceReport, null, 2);
 
         decisionForm.hidden = workflow.status !== "PAUSED_HITL_REQUIRED";
         if (!decisionForm.hidden) {
@@ -205,7 +208,6 @@
             toggleEvidence();
         }
 
-        const plan = delivery.plan;
         const direct = plan?.provider === "gmail_api";
         const chat = plan?.provider === "chatgpt";
         const draft = byId("emailReplyBody");
@@ -300,7 +302,8 @@
     async function submit(action, body) {
         if (!review || busy) return;
         const runId = review.workflow.run_id;
-        const currentGeneration = generation;
+        const currentGeneration = ++generation;
+        clearTimeout(refreshTimer);
         setBusy(true);
         emailStatus.textContent = action === "send" ? "Sending the approved reply…" : "Saving approval…";
         try {
@@ -312,7 +315,10 @@
             emailStatus.textContent = action === "prepare" ? "Preview prepared. Review the exact reply before sending." : "";
             void refreshQueue();
         } catch (error) {
-            if (currentGeneration === generation) emailStatus.textContent = error.message;
+            if (currentGeneration === generation) {
+                emailStatus.textContent = error.message;
+                watchHandoff();
+            }
         } finally {
             setBusy(false);
         }

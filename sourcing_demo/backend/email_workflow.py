@@ -23,7 +23,7 @@ from .email_risk import (
 from .erp_reference import ErpReference, canonical
 from .incident_store import RevisionConflict, fingerprint
 from .intake_models import IntakeModel, NonBlank, Units
-from .supplier_reply import draft_clarification
+from .supplier_reply import draft_supplier_reply
 
 _DATE = re.compile(r"\b(?:\d{4}-\d{2}-\d{2}|\d{1,2} [A-Za-z]{3,9} \d{4}|[A-Za-z]{3,9} \d{1,2}, \d{4})\b")
 _DATE_FORMS = ("%Y-%m-%d", "%d %b %Y", "%d %B %Y", "%b %d, %Y", "%B %d, %Y")
@@ -143,13 +143,12 @@ def _after_review(state: EmailState) -> str:
 def _generate_report(state: EmailState) -> dict:
     decision = state["decision"]
     assessment = state["assessment"]
-    reply = assessment["response"]["draft_reply"]
-    if decision == "REQUEST_EVIDENCE":
-        reply = draft_clarification(
+    reply = None
+    if decision != "REJECT":
+        reply = draft_supplier_reply(
             assessment["purchase_order"], _risk_request(state), state["source"], assessment["contract_penalty"]["status"],
+            clarification=decision == "REQUEST_EVIDENCE",
         )
-    if decision == "REJECT":
-        reply = None
     trace = state["trace"] + ["generate_report"]
     return {"report": {
         "decision": decision, "generated_at_utc": datetime.now(UTC).isoformat(),

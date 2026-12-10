@@ -1,4 +1,4 @@
-"""Write supplier clarification replies from the case's cited evidence."""
+"""Answer the supplier's request using verified order details and the cited notice."""
 
 import re
 from datetime import date
@@ -10,29 +10,45 @@ if TYPE_CHECKING:
 
 # Match specific phrases in the notice. If more than one cause matches, ask for
 # the missing delivery evidence without assuming which disruption drove the delay.
-FOLLOW_UPS = (
-    (r"severe weather|heavy weather|weather alert",
+DISRUPTIONS = (
+    ("severe weather|heavy weather|weather alert",
+     "You reported a weather interruption and a revised estimate of {day}.",
+     "I’ve noted the {day} receipt reported after the weather interruption.",
      "Could you send the carrier's revised route or booking and the next confirmed movement date?",
      "Could you share the carrier's recovery or rebooking reference for that delivery?"),
-    (r"quality inspection|release check|inspection issue|batch discrepancy",
+    ("quality inspection|release check|inspection issue|batch discrepancy",
+     "You reported a quality hold and gave {day} as the arrival estimate.",
+     "Thanks for the quality hold update. Your message places the receipt on {day}.",
      "Could you confirm the batch on hold, the quantity affected, and the expected inspection release date?",
      "Could you share the inspection release reference and the batch quantity cleared for delivery?"),
-    (r"transport disruption|taken out of service|linehaul connection|transfer yard",
+    ("transport disruption|taken out of service|linehaul connection|transfer yard",
+     "You reported a carrier interruption and gave {day} as the current estimate.",
+     "The carrier interruption is noted, along with the reported receipt on {day}.",
      "Has a replacement vehicle been booked? Please share the new pickup time and carrier tracking reference.",
      "Could you share the carrier handover or replacement vehicle reference used for the completed delivery?"),
-    (r"inventory shortfall|fewer usable units|pick quantity is unavailable|shortfall after removing",
+    ("inventory shortfall|fewer usable units|pick quantity is unavailable|shortfall after removing",
+     "The latest estimate you shared is {day}. The stock shortfall leaves the quantity for that date open.",
+     "I’ve noted the receipt you reported on {day} after the stock shortfall.",
      "How many units can the dispatch warehouse supply by the stated ETA, and when will the balance be ready?",
      "Could you confirm whether the dispatch warehouse supplied the balance from stock or in a separate shipment?"),
-    (r"documentation hold|missing shipment document|shipment papers for correction|mismatch in the transfer documents",
+    ("documentation hold|missing shipment document|shipment papers for correction|mismatch in the transfer documents",
+     "You flagged a shipment-document issue and gave {day} as the current estimate.",
+     "The receiving date you gave is {day}. The corrected paperwork would help close out the clearance hold.",
      "Which clearance document needs correcting, and when can you provide the corrected reference?",
      "Could you share the corrected clearance document or reference used to release the shipment?"),
-    (r"production outage|supplying line stopped|equipment fault|line outage",
+    ("production outage|supplying line stopped|equipment fault|line outage",
+     "You reported a production interruption, with delivery currently estimated for {day}.",
+     "I’ve noted the {day} receipt after the production outage. The batch records would show how the order was fulfilled.",
      "Could you confirm when the line can resume and how many units the next production batch will cover?",
      "Could you share the production batch reference or references that fulfilled the order after the outage?"),
-    (r"port closure|port gates are closed|stopped gate operations|terminal access was suspended",
+    ("port closure|port gates are closed|stopped gate operations|terminal access was suspended",
+     "You reported a port interruption and gave {day} as the arrival estimate.",
+     "Thanks for the update after the port closure. The dock date you reported was {day}.",
      "Could you confirm the revised port clearance date and the onward booking for the container?",
      "Could you share the terminal release or gate-out reference so we can match it to the delivery?"),
-    (r"supplier dispatch delay|dispatch slot slipped|missed its assigned pickup|lost the first loading window",
+    ("supplier dispatch delay|dispatch slot slipped|missed its assigned pickup|lost the first loading window",
+     "I’ve noted the dispatch delay and the latest estimate of {day}.",
+     "Your update puts receipt on {day}, following the missed dispatch slot.",
      "Could you provide the next confirmed loading slot and the dispatch reference when the carrier collects?",
      "Could you share the dispatch note and the actual pickup date for the shipment?"),
 )
@@ -42,39 +58,117 @@ def _display_date(day: date) -> str:
     return day.strftime("%d %B %Y").lstrip("0")
 
 
-def draft_clarification(order: dict, request: "EmailRiskRequest", source: dict, penalty_status: str) -> str:
-    """Ask only for evidence that would help resolve the reviewed case."""
-    historical = source["historical_replay"]
-    intro = "This is a SupplyGuard test reply for sample order " if historical else "I'm following up on "
-    intro += f"{order['po_id']} for {order['material_name']} at {order['plant_id']}."
-    deadline = _display_date(date.fromisoformat(order["delivery_deadline"]))
-    intro += f" The order was due on {deadline}."
+REQUESTS = (
+    ("deadline", r"\b(?:due date|deadline|delivery deadline|delivery commitment|required by|contractual date|when\b[^.?!]*\bdue)\b"),
+    ("change", r"\b(?:extend|change|move|reschedule|accept)\b[^.?!]*\b(?:deadline|date|delivery|eta|extension|\d{1,2} [a-z]{3,9})\b|\bextension\b"),
+    ("receipt", r"\b(?:proof of delivery|receipt|received|delivered in full|delivery completed)\b"),
+    ("quantity", r"\b(?:how many|quantity|quantities|units|full order|outstanding|balance|shortfall)\b"),
+    ("arrival", r"\b(?:eta|arrival|estimated delivery|revised delivery|when\b[^.?!]*\b(?:arrive|reach))\b"),
+    ("dock", r"\b(?:dock|receiving)\b[^.?!]*\b(?:team|slot|booking)\b|\b(?:log|flag|hold|reserve|book)\b[^.?!]*\b(?:dock|receiving|slot)\b"),
+    ("penalty", r"\b(?:penalt(?:y|ies)|liquidated damages|force majeure|waiv(?:e|er))\b"),
+    ("destination", r"\b(?:which plant|which site|destination|where\b[^.?!]*\bdeliver)\b"),
+    ("dispatch", r"\b(?:tracking|dispatch|pickup|carrier reference|shipment reference)\b"),
+    ("order", r"\b(?:check|look up|review|confirm)\s+(?:purchase\s+)?order\b|\bwhich (?:item|material)\b"),
+)
+REQUEST_CUE = re.compile(r"\b(?:please|kindly|could you|can you|would you|will you|we need to know|let us know)\b", re.I)
 
+
+def _requested_topics(excerpt: str) -> list[str]:
+    """Recognize requests in the current message and skip quoted previous replies."""
+    message = " ".join(line.strip() for line in excerpt.splitlines() if not line.lstrip().startswith(">"))
+    topics = {}
+    for sentence in re.findall(r"[^.!?]+[.!?]?", message.lower()):
+        if not (sentence.endswith("?") or REQUEST_CUE.search(sentence)):
+            continue
+        found = sorted((match.start(), topic) for topic, pattern in REQUESTS if (match := re.search(pattern, sentence)))
+        if not found:
+            topics["unmatched"] = None
+        for _, topic in found:
+            topics[topic] = None
+    return list(topics)
+
+
+def _delivery_answer(request: "EmailRiskRequest") -> str:
+    arrival = request.arrival
+    if not arrival:
+        return "I don’t have a verified delivery date for this order yet."
+    day = _display_date(arrival.day)
+    if arrival.kind == "REPORTED_RECEIPT":
+        if request.complete_quantity_confirmed:
+            return f"The complete order was received on {day}."
+        return f"Your update reports receipt on {day}. I can’t yet confirm that it covered the full order."
+    if request.complete_quantity_confirmed:
+        return f"The current estimate for the full order is {day}."
+    return f"The latest estimate you shared is {day}. I can’t yet confirm that it covers the full order."
+
+
+def _quantity_answer(order: dict, request: "EmailRiskRequest") -> str:
+    ordered = f"The PO lists {order['quantity']:,} {order['unit']}."
+    if request.outstanding_units is None:
+        if request.arrival and request.arrival.kind == "REPORTED_RECEIPT" and request.complete_quantity_confirmed:
+            return f"{ordered} The full quantity has been received."
+        return f"{ordered} I don’t have a verified outstanding quantity."
+    return f"{ordered} The verified outstanding quantity is {request.outstanding_units:,} {order['unit']}."
+
+
+def draft_supplier_reply(order: dict, request: "EmailRiskRequest", source: dict, penalty_status: str,
+                         *, clarification: bool) -> str:
+    """Answer supported questions first. Use a case-specific follow-up when evidence is missing."""
+    historical = source["historical_replay"]
+    po = order["po_id"]
+    deadline = _display_date(date.fromisoformat(order["delivery_deadline"]))
     arrival = request.arrival
     receipt = bool(arrival and arrival.kind == "REPORTED_RECEIPT")
-    if arrival:
-        day = _display_date(arrival.day)
-        intro += f" Thanks for reporting receipt on {day}." if receipt else f" Thanks for the arrival estimate of {day}."
+    delivery_line = _delivery_answer(request)
+    excerpt = source.get("excerpt", "")
+    current_notice = " ".join(line for line in excerpt.lower().splitlines() if not line.lstrip().startswith(">"))
+    topics = _requested_topics(excerpt)
+    normalized_notice = " ".join(current_notice.split())
+    matching_causes = [cause for cause in DISRUPTIONS if re.search(cause[0], normalized_notice)]
+    case_follow_up = None
+    delivery_line_for_update = delivery_line
+    if len(matching_causes) == 1:
+        _, forecast_update, receipt_update, forecast_question, receipt_question = matching_causes[0]
+        case_follow_up = receipt_question if receipt else forecast_question
+        if arrival and not request.complete_quantity_confirmed:
+            update = receipt_update if receipt else forecast_update
+            delivery_line_for_update = update.format(day=_display_date(arrival.day))
 
-    questions = []
-    if receipt and not request.complete_quantity_confirmed:
-        questions.append("Could you share the proof of delivery and confirm whether that receipt covered the full order?")
-    elif not receipt and not request.complete_quantity_confirmed:
-        if request.outstanding_units is None:
-            questions.append("Could you confirm how many units are still outstanding and when the full balance will arrive?")
+    order_line = f"{po} covers {order['material_name']} for {order['plant_id']}."
+    answers = {
+        "deadline": f"The delivery date on {po} is {deadline}.",
+        "change": f"The delivery date on {po} remains {deadline}. Please send the proposed date for review.",
+        "receipt": delivery_line if receipt else "I don’t have a verified receipt for this order.",
+        "quantity": _quantity_answer(order, request),
+        "arrival": delivery_line,
+        "dock": "I can’t confirm a dock slot or that receiving has logged the change.",
+        "penalty": "I can’t confirm a penalty decision or waiver in this reply. Any adjustment needs a separate review of the contract and supporting documents.",
+        "destination": f"The delivery plant on {po} is {order['plant_id']}.",
+        "dispatch": "I don’t have a verified dispatch or tracking reference. Please share the reference when it’s available.",
+        "order": f"{order_line} The order was due on {deadline}.",
+        "unmatched": "Could you clarify what you’d like us to confirm for this order?",
+    }
+    if "order" in topics and "destination" in topics:
+        topics.remove("destination")
+    paragraphs = list(dict.fromkeys(answers[topic] for topic in topics))
+    if not topics or topics == ["order"] or "dock" in topics:
+        if delivery_line_for_update not in paragraphs:
+            paragraphs.append(delivery_line_for_update)
+    operational_topics = {"order", "arrival", "receipt", "quantity", "dock", "dispatch"}
+    if clarification and case_follow_up and (not topics or operational_topics.intersection(topics)):
+        paragraphs.append(case_follow_up)
+    elif clarification and (not topics or topics == ["order"]) and not request.complete_quantity_confirmed:
+        if receipt:
+            paragraphs.append("Could you share the proof of delivery and confirm whether it covered the full order?")
+        elif request.outstanding_units is None:
+            paragraphs.append("Could you confirm how many units are still outstanding and when the full balance will arrive?")
         else:
-            questions.append(f"Could you confirm when the remaining {request.outstanding_units} units will arrive?")
+            paragraphs.append(f"Could you confirm when the remaining {request.outstanding_units:,} units will arrive?")
+    if clarification and penalty_status == "PENDING_FORCE_MAJEURE_EVIDENCE" and "penalty" in topics:
+        paragraphs.append("If you submitted a force majeure notice, please share its reference for the review.")
 
-    excerpt = " ".join(source.get("excerpt", "").lower().split())
-    matches = [after if receipt else before for pattern, before, after in FOLLOW_UPS if re.search(pattern, excerpt)]
-    if len(matches) == 1:
-        questions.extend(matches)
-    if penalty_status == "PENDING_FORCE_MAJEURE_EVIDENCE":
-        questions.append("Please confirm whether you submitted a force majeure notice and share its reference if you did.")
-    if not questions:
-        questions.append("Could you share the shipment or receipt reference so we can reconcile the order?")
-
-    sections = ["Hello,", intro, "\n\n".join(questions)]
+    intro = f"This is a SupplyGuard test reply for sample order {po}." if historical else f"Thanks for your note about {po}."
+    sections = ["Hello,", intro, " ".join(paragraphs)]
     if historical:
         sections.append("This is a historical test. No shipment, purchase, or payment action is requested.")
     sections.append("Thanks,\nSupplyGuard Test Team" if historical else "Thanks,\nProcurement team")
