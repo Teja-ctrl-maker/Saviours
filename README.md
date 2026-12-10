@@ -149,7 +149,11 @@ Approval requires `APPROVAL_API_KEY`. For local development, copy [`.env.example
 
 Open **Approvals → Review incident** and choose a **Backup supplier plan**. Each feasible option shows suppliers, quantities, total backup purchase cost, and lead time. The cheapest plan is selected initially. Changing the plan previews the new exposure. **Approve selected plan** saves the chosen allocation and costs in the incident. If the simulated ERP offers cannot cover the full quantity by the deadline, the reviewer can approve keeping the original order. The API accepts `keep-original` for that case.
 
-Gmail approval connects to a separate SupplyGuard email workflow service. Set `SUPPLYGUARD_EMAIL_WORKFLOW_API_URL` and `SUPPLYGUARD_EMAIL_WORKFLOW_API_KEY` to connect a service you operate. The included approval panel can open workflow runs and request authenticated review actions. A fresh clone starts with an empty incident database and no connected mailbox.
+In **Approvals**, enter the key and select **Unlock queue**. Choose **Review reply** to see the sender, recipient, subject, and full supplier message. **Approve for ChatGPT** authorizes only the version on screen. Once approved, the reply leaves the pending queue. The workflow keeps its history and shows the delivery receipt when the connected chat records it.
+
+For the included email workflow, point `SUPPLYGUARD_EMAIL_REFERENCE_DB_PATH` to a read-only SupplyGuard ERP SQLite reference and `SUPPLYGUARD_EMAIL_AGREEMENTS_DIR` to its agreement register and PDFs. The email workflow stores approvals in `supplyguard_email_workflow.sqlite` beside the dashboard database. For a separate email workflow service, set `SUPPLYGUARD_EMAIL_WORKFLOW_API_URL` and `SUPPLYGUARD_EMAIL_WORKFLOW_API_KEY`. A fresh clone starts without a mailbox or pending replies.
+
+Set a separate, random `SUPPLYGUARD_CHAT_HANDOFF_API_KEY` server-side for the configured chat operator. The operator uses it to prepare verified Gmail previews and record receipts. The reviewer's approval key stays in the website flow. The chat confirms that the approved text and original thread match the Gmail draft before sending. A reply can be claimed once, and Google Cloud setup is optional for this handoff. See the [email workflow API](docs/PROJECT_STRUCTURE.md#supplier-email-approval).
 
 ## Troubleshooting
 
@@ -174,8 +178,9 @@ Saviours/
 │   └── contracts/                     Demonstration supplier contract
 ├── sourcing_demo/                     Interactive What-if demo
 │   ├── site.py                        Demo entry point
-│   ├── backend/                       Scenario analysis and sourcing logic
+│   ├── backend/                       Scenario analysis and supplier-email workflow
 │   ├── frontend/sourcing_demo/         What-if dashboard assets
+│   ├── scripts/                       ERP, contract, and supplier calculation helpers
 │   └── data/                          Demo notices, ERP fixtures, and SQLite schema
 ├── SupplyGuard_Alternate_Suppliers/   Synthetic supplier benchmark
 │   ├── data/alternate_suppliers/      Scenarios, offers, and expected plans

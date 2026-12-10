@@ -103,33 +103,28 @@ table{width:100%;border-collapse:collapse}th{text-align:left;color:#8995a8;font-
    <div class="panel" id="submitResult" style="display:none"><div class="panelhead"><h3>Analysis response</h3><button class="btn small" onclick="showPage('incidents')">Open incident register</button></div><div id="submitStatus"></div><pre class="resultbox" id="submitJson"></pre></div>
   </section>
   <section class="page" id="page-approvals">
-   <div class="heading"><div><div class="eyebrow">HUMAN IN THE LOOP</div><h1>Approval queue</h1><p class="sub">Review incidents paused by financial exposure or low confidence.</p></div><span class="status paused" id="queueBadge">0 pending</span></div>
-   <div class="panel"><div class="panelhead"><h3>Awaiting human decision</h3></div><div id="approvalList" class="empty">No approvals pending.</div>
-    <form id="incidentApprovalForm" hidden>
-     <h4 id="incidentApprovalTitle"></h4>
-     <div class="field" id="incidentBackupField" hidden>
-      <label for="incidentBackupPlan">Backup supplier plan</label>
-      <select id="incidentBackupPlan" aria-describedby="incidentBackupSummary"></select>
-     </div>
-     <p class="hint" id="incidentBackupSummary" aria-live="polite"></p>
-     <details class="approval-details"><summary>Original analysis report</summary><pre class="resultbox" id="incidentApprovalReport"></pre></details>
-     <div class="field"><label for="incidentApprovalKey">Approval key</label><input id="incidentApprovalKey" type="password" maxlength="512" autocomplete="off" required></div>
-     <div class="approval-controls"><button class="btn primary" type="submit">Approve incident</button><button class="btn" type="button" id="closeIncidentApproval">Cancel</button></div>
-     <p id="incidentApprovalStatus" role="status"></p>
-    </form>
-   </div>
+   <div class="heading"><div><h1>Approval queue</h1><p class="sub">Review pending supplier replies and incident decisions.</p></div><span class="status paused" id="queueBadge">0 incidents</span></div>
    <div class="panel">
-    <div class="panelhead"><h3>Supplier email approval</h3></div>
+    <div class="panelhead"><h3>Supplier replies awaiting approval</h3></div>
     <form id="openEmailApproval">
-     <div class="formgrid">
-      <div class="field"><label for="emailApprovalRun">Email workflow run ID (optional)</label><input id="emailApprovalRun" maxlength="36" placeholder="Leave blank for the saved ChatGPT output"></div>
+     <div class="formgrid" id="emailUnlockField">
       <div class="field"><label for="emailApprovalKey">Approval key</label><input id="emailApprovalKey" type="password" maxlength="512" autocomplete="off" required></div>
      </div>
-     <div class="approval-controls"><button class="btn primary" type="submit">Open email approval</button><button class="btn" type="button" id="lockEmailApproval" hidden>Lock review</button></div>
+     <div class="approval-controls"><button class="btn primary" id="unlockEmailQueue" type="submit">Unlock queue</button><button class="btn" type="button" id="refreshEmailQueue" hidden>Refresh queue</button><button class="btn" type="button" id="lockEmailApproval" hidden>Lock queue</button></div>
     </form>
+    <p id="emailQueueStatus" role="status" aria-live="polite">Enter your approval key to view pending replies.</p>
+    <div id="emailQueue" hidden>
+     <div class="tablewrap" id="emailQueueTable" hidden>
+      <table><thead><tr><th scope="col">Reply subject</th><th scope="col">Status</th><th scope="col">Review</th></tr></thead><tbody id="emailQueueRows"></tbody></table>
+     </div>
+     <details class="approval-details"><summary>Open another email workflow</summary>
+      <div class="field"><label for="emailApprovalRun">Email workflow run ID</label><input id="emailApprovalRun" maxlength="36"></div>
+      <div class="approval-controls"><button class="btn" type="button" id="openEmailRun">Open workflow</button><button class="btn" type="button" id="openSavedEmail">View saved reply</button></div>
+     </details>
+    </div>
     <p id="emailApprovalStatus" role="status" aria-live="polite"></p>
     <div id="emailApprovalCase" hidden>
-     <h4 id="emailCaseHeading"></h4><p id="emailCaseSummary"></p>
+     <h4 id="emailCaseHeading" tabindex="-1"></h4><p id="emailCaseSummary"></p>
      <details class="approval-details"><summary>Full analysis and evidence</summary><pre class="resultbox" id="emailCaseReport"></pre></details>
      <form id="emailDecision" hidden>
       <div class="divider"></div>
@@ -164,13 +159,28 @@ table{width:100%;border-collapse:collapse}th{text-align:left;color:#8995a8;font-
       <div class="field"><label for="emailReplyBody">Full reply</label><textarea id="emailReplyBody" rows="11" maxlength="12000"></textarea></div>
       <div class="approval-controls"><button class="btn" type="button" id="prepareEmail">Verify recipient and preview</button>
        <button class="btn primary" type="button" id="approveAndSendEmail" hidden>Approve and send</button>
+       <button class="btn primary" type="button" id="approveChatEmail" hidden>Approve for ChatGPT</button>
        <button class="btn" type="button" id="reconcileEmail" hidden>Check Gmail for delivery</button>
       </div>
       <p id="emailDeliveryReceipt" role="status"></p>
+     <a id="emailReceiptLink" target="_blank" rel="noopener noreferrer" hidden>Open sent reply in Gmail</a>
      </div>
     </div>
    </div>
-   <div class="callout">Approving an incident resumes from the persisted extraction state. Approval uses the API key configured in the backend .env file.</div>
+   <div class="panel"><div class="panelhead"><h3>Incident decisions</h3></div><div id="approvalList" class="empty">No incident decisions pending.</div>
+    <form id="incidentApprovalForm" hidden>
+     <h4 id="incidentApprovalTitle"></h4>
+     <div class="field" id="incidentBackupField" hidden>
+      <label for="incidentBackupPlan">Backup supplier plan</label>
+      <select id="incidentBackupPlan" aria-describedby="incidentBackupSummary"></select>
+     </div>
+     <p class="hint" id="incidentBackupSummary" aria-live="polite"></p>
+     <details class="approval-details"><summary>Original analysis report</summary><pre class="resultbox" id="incidentApprovalReport"></pre></details>
+     <div class="field"><label for="incidentApprovalKey">Approval key</label><input id="incidentApprovalKey" type="password" maxlength="512" autocomplete="off" required></div>
+     <div class="approval-controls"><button class="btn primary" type="submit">Approve incident</button><button class="btn" type="button" id="closeIncidentApproval">Cancel</button></div>
+     <p id="incidentApprovalStatus" role="status"></p>
+    </form>
+   </div>
   </section>
   <section class="page" id="page-suppliers">
    <div class="heading"><div><div class="eyebrow">SUPPLY NETWORK</div><h1>Supplier directory</h1><p class="sub">Demo supplier offers and availability from the local mock ERP dataset.</p></div><span class="status info">MOCK ERP</span></div>
@@ -218,7 +228,7 @@ table{width:100%;border-collapse:collapse}th{text-align:left;color:#8995a8;font-
  </div>
 </main></div><div class="toast" id="toast"></div>
 <script src="/assets/incidents.js"></script>
-<script src="/assets/approvals.js" defer></script>
+<script src="/assets/approvals.js?v=pending-queue" defer></script>
 <script>
 const $=id=>document.getElementById(id);
 function toast(t){$('toast').textContent=t;$('toast').classList.add('show');setTimeout(()=>$('toast').classList.remove('show'),2800)}
@@ -242,7 +252,15 @@ if($('additionalText').value.trim())body.additional_sources.push({text:$('additi
 try{let key='sg-'+crypto.randomUUID();let res=await fetch('/api/v1/incidents/ingest',{method:'POST',headers:{'Content-Type':'application/json','Idempotency-Key':key},body:JSON.stringify(body)});let data=await res.json();if(!res.ok)throw new Error(data.detail?JSON.stringify(data.detail):JSON.stringify(data));addReport(data,body.notice_text);$('submitResult').style.display='block';$('submitStatus').innerHTML='<span class="status '+statusClass(data.status)+'">'+data.status+'</span> &nbsp; <span class="muted">Incident '+data.incident_id+'</span>';$('submitJson').textContent=JSON.stringify(data,null,2);toast('Incident analyzed successfully');}
 catch(err){$('submitResult').style.display='block';$('submitStatus').innerHTML='<span class="status failed">REQUEST FAILED</span>';$('submitJson').textContent=String(err);toast('Could not process incident — check backend logs')}
 finally{btn.disabled=false;btn.textContent='Analyze disruption →'}}
-function refresh(){let paused=incidents.filter(x=>x.status==='PAUSED_HITL_REQUIRED').length,done=incidents.filter(x=>x.status==='COMPLETED').length,exp=incidents.reduce((a,x)=>a+Number(x.report?.financial_breakdown?.total_exposure||0),0);$('mTotal').textContent=incidents.length;$('mPaused').textContent=paused;$('mDone').textContent=done;$('mExposure').textContent=money(exp);$('approvalCount').textContent=paused;$('queueBadge').textContent=paused+' pending';renderRecent();renderIncidents();renderApprovals();renderChart();renderActivity()}
+let pendingReplyCount = null;
+function updateApprovalCount(count = pendingReplyCount){
+    pendingReplyCount = count;
+    const incidentsPending = incidents.filter(x=>x.status==='PAUSED_HITL_REQUIRED').length;
+    const total = incidentsPending + (count ?? 0);
+    $('approvalCount').textContent = count === null && !incidentsPending ? '' : total;
+    $('queueBadge').textContent = count === null ? 'Unlock replies' : total + ' pending';
+}
+function refresh(){let paused=incidents.filter(x=>x.status==='PAUSED_HITL_REQUIRED').length,done=incidents.filter(x=>x.status==='COMPLETED').length,exp=incidents.reduce((a,x)=>a+Number(x.report?.financial_breakdown?.total_exposure||0),0);$('mTotal').textContent=incidents.length;$('mPaused').textContent=paused;$('mDone').textContent=done;$('mExposure').textContent=money(exp);updateApprovalCount();renderRecent();renderIncidents();renderApprovals();renderChart();renderActivity()}
 function renderRecent(){let a=incidents.slice(0,5);$('recentRows').innerHTML=a.length?a.map(x=>`<tr><td class="id">${short(x.incident_id)}</td><td>${esc((x.report.affected_pos||[]).join(', ')||'None')}</td><td><span class="status ${statusClass(x.status)}">${x.status}</span></td><td>${money(x.report?.financial_breakdown?.total_exposure)}</td></tr>`).join(''):'<tr><td colspan="4" class="empty">No incidents yet. Create your first disruption.</td></tr>'}
 function renderIncidents(){if(!$('incidentRows'))return;let q=($('incidentSearch')?.value||'').toLowerCase();let a=incidents.filter(x=>(x.incident_id+' '+x.notice+' '+x.status).toLowerCase().includes(q));$('incidentRows').innerHTML=a.length?a.map(x=>`<tr><td class="id">${short(x.incident_id)}</td><td>${esc((x.notice||'').slice(0,55))}</td><td>${x.report?.affected_pos?.length||0}</td><td><span class="status ${statusClass(x.status)}">${x.status}</span></td><td>${money(x.report?.financial_breakdown?.total_exposure)}</td><td><button class="btn small" onclick="viewIncident('${x.incident_id}')">Details</button></td></tr>`).join(''):'<tr><td colspan="6" class="empty">No matching incidents.</td></tr>'}
 function viewIncident(id) {
@@ -266,7 +284,7 @@ function viewIncident(id) {
         <h4>Structured report</h4><pre class="resultbox">${esc(JSON.stringify(report, null, 2))}</pre>`;
     $('detailPanel').scrollIntoView({behavior:'smooth'});
 }
-function renderApprovals(){let a=incidents.filter(x=>x.status==='PAUSED_HITL_REQUIRED');$('approvalList').innerHTML=a.length?a.map(x=>`<div class="approval"><h4>Incident ${short(x.incident_id)}</h4><p>${esc((x.notice||'').slice(0,150))}</p><div class="kpirow"><span>Exposure</span><b>${money(x.report.financial_breakdown?.total_exposure)}</b></div><div class="kpirow"><span>Confidence</span><b>${x.report.confidence_score}</b></div><div class="kpirow"><span>Affected POs</span><b>${esc((x.report.affected_pos||[]).join(', '))||'None'}</b></div><div class="approval-controls"><button class="btn primary small" onclick="document.dispatchEvent(new CustomEvent('approvals:incident',{detail:'${x.incident_id}'}))">Review incident</button></div></div>`).join(''):'<div class="empty">No approvals pending.</div>'}
+function renderApprovals(){let a=incidents.filter(x=>x.status==='PAUSED_HITL_REQUIRED');$('approvalList').innerHTML=a.length?a.map(x=>`<div class="approval"><h4>Incident ${short(x.incident_id)}</h4><p>${esc((x.notice||'').slice(0,150))}</p><div class="kpirow"><span>Exposure</span><b>${money(x.report.financial_breakdown?.total_exposure)}</b></div><div class="kpirow"><span>Confidence</span><b>${x.report.confidence_score}</b></div><div class="kpirow"><span>Affected POs</span><b>${esc((x.report.affected_pos||[]).join(', '))||'None'}</b></div><div class="approval-controls"><button class="btn primary small" onclick="document.dispatchEvent(new CustomEvent('approvals:incident',{detail:'${x.incident_id}'}))">Review incident</button></div></div>`).join(''):'<div class="empty">No incident decisions pending.</div>'}
 function renderActivity(){let a=incidents.slice(0,4);$('activity').innerHTML=a.length?a.map(x=>`<div class="activity"><div class="bubble">${x.status==='COMPLETED'?'✓':'◷'}</div><div><b>${({COMPLETED:'Incident completed',PAUSED_HITL_REQUIRED:'Approval required',FAILED:'Analysis failed'})[x.status]||'Incident updated'}</b><small>${short(x.incident_id)} · ${x.created?'Tracked '+new Date(x.created).toLocaleString():'Saved record'}</small></div></div>`).join(''):'<div class="empty">Your activity will appear here.</div>'}
 function renderChart(){
     const days = Array.from({length:7}, (_,i)=>{

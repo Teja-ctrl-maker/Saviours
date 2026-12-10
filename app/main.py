@@ -1,33 +1,47 @@
 import json,uuid
 import sqlite3
 import os
-from contextlib import asynccontextmanager
+from contextlib import AsyncExitStack, asynccontextmanager
 from tempfile import TemporaryDirectory
 from fastapi import FastAPI,Header,HTTPException,Response
 from fastapi.responses import FileResponse,HTMLResponse
 from pathlib import Path
 from app.db import check_ready,init_db,get,get_reports,idem_get,idem_set
 from app.schemas import IncidentIn,ApprovalIn,IncidentLookup
-from app.config import database_storage
+from app.config import APPROVAL_API_KEY, DATABASE_PATH, database_storage
 from app.email_approvals import require_approval_key, router as email_approval_router
 from app.services import BackupPlanUnavailable, IncidentAlreadyReviewed, backup_options, matching_orders, run
 from app.what_if_demo import router as what_if_demo_router
+from sourcing_demo.backend.email_api import create_email_app
 from sourcing_demo.site import create_demo_app
 
 @asynccontextmanager
 async def lifespan(application: FastAPI):
     init_db()
-    if os.environ.get("SUPPLYGUARD_DEMO_API_URL"):
-        yield
-        return
-    with TemporaryDirectory(prefix="supplyguard-what-if-") as directory:
-        demo = create_demo_app(Path(directory))
-        async with demo.router.lifespan_context(demo):
+    async with AsyncExitStack() as stack:
+        if not os.environ.get("SUPPLYGUARD_DEMO_API_URL"):
+            directory = stack.enter_context(TemporaryDirectory(prefix="supplyguard-what-if-"))
+            demo = create_demo_app(Path(directory))
+            await stack.enter_async_context(demo.router.lifespan_context(demo))
             application.state.what_if_demo_api = demo
-            try:
-                yield
-            finally:
-                application.state.what_if_demo_api = None
+        reference = os.environ.get("SUPPLYGUARD_EMAIL_REFERENCE_DB_PATH")
+        if reference and not os.environ.get("SUPPLYGUARD_EMAIL_WORKFLOW_API_URL"):
+            agreements = os.environ.get("SUPPLYGUARD_EMAIL_AGREEMENTS_DIR")
+            if not agreements:
+                raise RuntimeError("Set SUPPLYGUARD_EMAIL_AGREEMENTS_DIR for the embedded email workflow.")
+            email_api = create_email_app(
+                Path(DATABASE_PATH).with_name("supplyguard_email_workflow.sqlite"),
+                Path(reference),
+                Path(agreements),
+                os.environ.get("SUPPLYGUARD_EMAIL_WORKFLOW_API_KEY") or APPROVAL_API_KEY,
+            )
+            await stack.enter_async_context(email_api.router.lifespan_context(email_api))
+            application.state.email_workflow_api = email_api
+        try:
+            yield
+        finally:
+            application.state.what_if_demo_api = None
+            application.state.email_workflow_api = None
 
 
 app=FastAPI(title="SupplyGuard",version="3.0.0",lifespan=lifespan)

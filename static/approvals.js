@@ -2,15 +2,18 @@
     "use strict";
     const byId = (id) => document.getElementById(id);
     const emailStatus = byId("emailApprovalStatus");
+    const queueStatus = byId("emailQueueStatus");
     const runField = byId("emailApprovalRun");
     const keyField = byId("emailApprovalKey");
     const decisionForm = byId("emailDecision");
     const actionField = byId("emailDecisionAction");
     const approveSend = byId("approveAndSendEmail");
+    const approveChat = byId("approveChatEmail");
     let review = null;
     let reviewKey = "";
     let busy = false;
     let generation = 0;
+    let refreshTimer = null;
     let incident = null;
 
     async function call(path, key, body) {
@@ -28,23 +31,92 @@
         return result;
     }
 
-    function lock() {
-        generation += 1;
+    function clearPreview() {
+        clearTimeout(refreshTimer);
         review = null;
-        reviewKey = "";
-        keyField.value = "";
-        keyField.required = true;
         byId("emailApprovalCase").hidden = true;
-        byId("lockEmailApproval").hidden = true;
         for (const id of ["emailCaseHeading", "emailCaseSummary", "emailCaseReport", "emailFrom", "emailTo",
             "emailSubject", "emailDeliveryReceipt", "emailDeliveryHelp"]) byId(id).textContent = "";
         byId("emailReplyBody").value = "";
+        byId("emailReceiptLink").hidden = true;
+        byId("emailReceiptLink").removeAttribute("href");
         decisionForm.reset();
         emailStatus.textContent = "";
     }
 
+    function lock() {
+        generation += 1;
+        clearPreview();
+        reviewKey = "";
+        keyField.value = "";
+        keyField.required = true;
+        byId("emailUnlockField").hidden = false;
+        byId("unlockEmailQueue").hidden = false;
+        byId("lockEmailApproval").hidden = true;
+        byId("refreshEmailQueue").hidden = true;
+        byId("emailQueue").hidden = true;
+        byId("emailQueueRows").replaceChildren();
+        queueStatus.textContent = "Enter your approval key to view pending replies.";
+        updateApprovalCount(null);
+    }
+
     function path(runId, action = "") {
         return `/api/v1/approval-email/${encodeURIComponent(runId)}${action ? "/" + action : ""}`;
+    }
+
+    function renderQueue(replies) {
+        const rows = replies.map(({run_id, subject}) => {
+            const row = document.createElement("tr");
+            row.insertCell().textContent = subject;
+            const status = document.createElement("span");
+            status.className = "status paused";
+            status.textContent = "Awaiting approval";
+            row.insertCell().append(status);
+            const open = document.createElement("button");
+            open.type = "button";
+            open.className = "btn primary small";
+            open.textContent = "Review reply";
+            open.setAttribute("aria-label", `Review reply for ${subject}`);
+            open.addEventListener("click", () => { void openPreview(run_id); });
+            row.insertCell().append(open);
+            return row;
+        });
+        byId("emailQueueRows").replaceChildren(...rows);
+        byId("emailQueueTable").hidden = replies.length === 0;
+        queueStatus.textContent = replies.length
+            ? `${replies.length} supplier ${replies.length === 1 ? "reply awaits" : "replies await"} approval.`
+            : "No supplier replies are awaiting approval.";
+        updateApprovalCount(replies.length);
+    }
+
+    async function refreshQueue() {
+        const currentGeneration = generation;
+        try {
+            const result = await call(path("queue"), reviewKey);
+            if (currentGeneration === generation) renderQueue(result.replies);
+        } catch (error) {
+            if (currentGeneration === generation) queueStatus.textContent = error.message;
+        }
+    }
+
+    async function openPreview(runId) {
+        if (!reviewKey || busy) return;
+        const currentGeneration = ++generation;
+        clearPreview();
+        setBusy(true);
+        emailStatus.textContent = "Loading reply…";
+        try {
+            const result = await call(path(runId), reviewKey);
+            if (currentGeneration !== generation) return;
+            review = result;
+            render();
+            emailStatus.textContent = result.saved_chatgpt ? "Saved ChatGPT report and reply loaded." : "";
+            byId("emailCaseHeading").focus();
+        } catch (error) {
+            if (currentGeneration === generation) emailStatus.textContent = error.message;
+        } finally {
+            setBusy(false);
+        }
     }
 
     function toggleEvidence() {
@@ -76,13 +148,44 @@
         };
     }
 
+    function watchHandoff() {
+        clearTimeout(refreshTimer);
+        if (!review || review.saved_chatgpt || !review.chat_handoff_ready) return;
+        const {workflow, delivery} = review;
+        const awaitingDraft = workflow.status === "COMPLETED" && !delivery.plan && !delivery.direct_ready;
+        const awaitingReceipt = delivery.plan?.provider === "chatgpt" &&
+            ["PENDING_APPROVAL", "APPROVED", "SENDING"].includes(delivery.status);
+        if (!awaitingDraft && !awaitingReceipt) return;
+        const currentGeneration = generation;
+        refreshTimer = setTimeout(async () => {
+            if (currentGeneration !== generation) return;
+            if (!busy) {
+                try {
+                    const current = await call(path(workflow.run_id), reviewKey);
+                    if (currentGeneration !== generation) return;
+                    if (current.delivery.status !== delivery.status || current.delivery.plan_hash !== delivery.plan_hash) {
+                        const revised = delivery.status === "PENDING_APPROVAL" && delivery.plan_hash &&
+                            current.delivery.plan_hash !== delivery.plan_hash;
+                        review = current;
+                        render();
+                        if (revised) emailStatus.textContent = "The reply was updated. Review the revised message before approving.";
+                        if (current.delivery.status !== delivery.status) void refreshQueue();
+                        return;
+                    }
+                } catch {
+                    // Keep the last verified approval visible if a refresh fails.
+                }
+            }
+            watchHandoff();
+        }, 4000);
+    }
+
     function render() {
         const {workflow, delivery} = review;
         const report = workflow.report;
         const assessment = workflow.assessment;
         const order = assessment?.purchase_order;
         byId("emailApprovalCase").hidden = false;
-        byId("lockEmailApproval").hidden = false;
         byId("emailCaseHeading").textContent = order ? `${order.po_id} · ${order.company_name}` : "Email workflow";
         const summary = [assessment?.response?.summary, assessment?.response?.next_action].filter(Boolean).join(" ");
         byId("emailCaseSummary").textContent = summary || workflow.status.replaceAll("_", " ").toLowerCase();
@@ -104,35 +207,55 @@
 
         const plan = delivery.plan;
         const direct = plan?.provider === "gmail_api";
+        const chat = plan?.provider === "chatgpt";
         const draft = byId("emailReplyBody");
         byId("emailReply").hidden = !report?.reply_draft;
         draft.value = plan?.body ?? report?.reply_draft ?? "";
-        draft.readOnly = Boolean(plan);
+        draft.readOnly = Boolean(plan) || !delivery.direct_ready;
         byId("emailEnvelope").hidden = !plan;
         byId("emailFrom").textContent = plan?.parent?.mailbox ?? "";
         byId("emailTo").textContent = plan?.parent?.sender ?? "";
         byId("emailSubject").textContent = plan?.subject ?? "";
         byId("prepareEmail").hidden = Boolean(plan) || !delivery.direct_ready;
         approveSend.hidden = !(direct && delivery.direct_ready && ["PENDING_APPROVAL", "APPROVED"].includes(delivery.status));
+        approveChat.hidden = review.saved_chatgpt || !review.chat_handoff_ready || !chat || delivery.status !== "PENDING_APPROVAL";
         byId("reconcileEmail").hidden = !(direct && delivery.direct_ready &&
             ["SENDING", "RECONCILIATION_REQUIRED"].includes(delivery.status));
-        byId("emailDeliveryHelp").textContent = review.saved_chatgpt
-            ? "Saved ChatGPT output from the original procurement test."
-            : plan && !direct
-            ? "This older reply is already bound to another delivery method. It cannot be sent again here."
-            : !delivery.direct_ready
-                ? "The company Gmail account needs a direct delivery connection before the website can send."
-                : plan ? "Review the complete message and verified recipient before approving the send."
-                    : "Edit the draft in your own words, then verify the original Gmail thread to see the exact message for approval.";
+        const help = byId("emailDeliveryHelp");
+        if (review.saved_chatgpt) {
+            help.textContent = "Saved ChatGPT output from the original procurement test.";
+        } else if (chat) {
+            help.textContent = "Review the complete message and verified recipient. Your approval authorizes ChatGPT to send this exact reply.";
+        } else if (review.chat_handoff_ready && !delivery.direct_ready) {
+            help.textContent = "ChatGPT will prepare the reply here after it verifies the original Gmail message.";
+        } else if (!delivery.direct_ready) {
+            help.textContent = "The company Gmail account needs a direct delivery connection before the website can send.";
+        } else {
+            help.textContent = plan ? "Review the complete message and verified recipient before approving the send."
+                : "Edit the draft in your own words, then verify the original Gmail thread to see the exact message for approval.";
+        }
         byId("emailDeliveryReceipt").textContent = delivery.status === "SENT"
             ? `Gmail confirmed the reply in the original thread. Message ID ${delivery.sent_message_id}.`
+            : chat && delivery.status === "APPROVED"
+                ? "Approved. ChatGPT can now send this reply through its Gmail connection."
             : ["SENDING", "RECONCILIATION_REQUIRED"].includes(delivery.status)
-                ? "Delivery is unconfirmed. Check Gmail for the original send before taking any further action." : "";
+                ? "Waiting for a Gmail receipt. Check Gmail Sent if delivery remains unconfirmed." : "";
+        const receiptLink = byId("emailReceiptLink");
+        receiptLink.hidden = delivery.status !== "SENT" || !delivery.sent_message_id || !plan?.parent?.mailbox;
+        if (receiptLink.hidden) {
+            receiptLink.removeAttribute("href");
+        } else {
+            const gmail = new URL("https://mail.google.com/mail/u/");
+            gmail.searchParams.set("authuser", plan.parent.mailbox);
+            gmail.hash = `all/${encodeURIComponent(delivery.sent_message_id)}`;
+            receiptLink.href = gmail.href;
+        }
+        watchHandoff();
     }
 
     function setBusy(value) {
         busy = value;
-        for (const id of ["openEmailApproval", "emailDecision", "emailReply"]) {
+        for (const id of ["openEmailApproval", "emailQueue", "emailDecision", "emailReply"]) {
             byId(id).querySelectorAll("button").forEach((button) => { button.disabled = value; });
         }
     }
@@ -140,26 +263,39 @@
     byId("openEmailApproval").addEventListener("submit", async (event) => {
         event.preventDefault();
         if (busy) return;
-        const key = keyField.value || reviewKey;
-        const runId = runField.value.trim();
+        const key = keyField.value;
         lock();
         const currentGeneration = generation;
         setBusy(true);
-        emailStatus.textContent = "Loading saved approval…";
+        queueStatus.textContent = "Loading pending replies…";
         try {
-            const result = await call(path(runId || "saved-chatgpt"), key);
+            const result = await call(path("queue"), key);
             if (currentGeneration !== generation) return;
-            review = result;
             reviewKey = key;
             keyField.required = false;
-            render();
-            emailStatus.textContent = result.saved_chatgpt ? "Saved ChatGPT report and reply loaded." : "Saved approval loaded.";
+            byId("emailUnlockField").hidden = true;
+            byId("unlockEmailQueue").hidden = true;
+            byId("lockEmailApproval").hidden = false;
+            byId("refreshEmailQueue").hidden = false;
+            byId("emailQueue").hidden = false;
+            renderQueue(result.replies);
         } catch (error) {
-            if (currentGeneration === generation) emailStatus.textContent = error.message;
+            if (currentGeneration === generation) queueStatus.textContent = error.message;
         } finally {
             setBusy(false);
         }
+        if (currentGeneration === generation && reviewKey && initialPreview) {
+            const target = initialPreview;
+            initialPreview = "";
+            void openPreview(target);
+        }
     });
+    byId("refreshEmailQueue").addEventListener("click", () => { if (reviewKey && !busy) void refreshQueue(); });
+    byId("openEmailRun").addEventListener("click", () => {
+        const runId = runField.value.trim();
+        if (runId) void openPreview(runId);
+    });
+    byId("openSavedEmail").addEventListener("click", () => { void openPreview("saved-chatgpt"); });
 
     async function submit(action, body) {
         if (!review || busy) return;
@@ -174,6 +310,7 @@
             else review.delivery = {...changed, direct_ready: review.delivery.direct_ready};
             render();
             emailStatus.textContent = action === "prepare" ? "Preview prepared. Review the exact reply before sending." : "";
+            void refreshQueue();
         } catch (error) {
             if (currentGeneration === generation) emailStatus.textContent = error.message;
         } finally {
@@ -198,6 +335,7 @@
         void submit("prepare", {checkpoint_id: review.workflow.checkpoint_id, reply_body: reply});
     });
     approveSend.addEventListener("click", () => { void submit("send", {plan_hash: review.delivery.plan_hash}); });
+    approveChat.addEventListener("click", () => { void submit("approve-chat", {plan_hash: review.delivery.plan_hash}); });
     byId("reconcileEmail").addEventListener("click", () => { void submit("reconcile", {}); });
     byId("lockEmailApproval").addEventListener("click", lock);
 
@@ -291,7 +429,9 @@
 
     const query = new URLSearchParams(location.search);
     const linkedRun = query.get("emailApproval");
+    let initialPreview = "";
     if (linkedRun === "saved" || (linkedRun && /^[a-fA-F0-9-]{36}$/.test(linkedRun))) {
+        initialPreview = linkedRun === "saved" ? "saved-chatgpt" : linkedRun;
         runField.value = linkedRun === "saved" ? "" : linkedRun;
         showPage("approvals");
     } else if (query.get("page") === "approvals") {

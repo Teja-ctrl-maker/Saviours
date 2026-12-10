@@ -14,9 +14,14 @@ from app.config import APPROVAL_API_KEY
 
 router = APIRouter(prefix="/api/v1/approval-email")
 ApprovalKey = Annotated[str | None, Header(alias="X-API-Key", max_length=512)]
-Action = Literal["review", "prepare", "send", "reconcile"]
+HandoffKey = Annotated[str | None, Header(alias="X-Handoff-Key", max_length=512)]
+Action = Literal["review", "prepare", "send", "approve-chat", "reconcile"]
+ChatAction = Literal["start", "historical-clarification", "prepare", "claim", "receipt"]
 PATHS = {"review": "/review", "prepare": "/delivery", "send": "/delivery/approve",
+         "approve-chat": "/delivery/approve",
          "reconcile": "/delivery/reconcile"}
+CHAT_PATHS = {"start": "", "historical-clarification": "/historical-clarification",
+              "prepare": "/delivery", "claim": "/delivery/claim", "receipt": "/delivery/receipt"}
 MAX_BODY_BYTES = 64 * 1024
 
 
@@ -26,6 +31,14 @@ def require_approval_key(supplied: str | None) -> str:
     if supplied is None or not compare_digest(supplied.encode("utf-8"), APPROVAL_API_KEY.encode("utf-8")):
         raise HTTPException(401, "Invalid approval API key.")
     return supplied
+
+
+def require_handoff_key(supplied: str | None) -> None:
+    configured = os.environ.get("SUPPLYGUARD_CHAT_HANDOFF_API_KEY")
+    if not configured:
+        raise HTTPException(503, "The ChatGPT Gmail handoff is not configured.")
+    if supplied is None or not compare_digest(supplied.encode("utf-8"), configured.encode("utf-8")):
+        raise HTTPException(401, "Invalid ChatGPT Gmail handoff key.")
 
 
 def workflow_client(request: Request, website_key: str) -> httpx.AsyncClient:
@@ -72,10 +85,22 @@ async def saved_chatgpt_output(supplied: ApprovalKey = None) -> Response:
     )
 
 
+@router.get("/queue")
+async def pending_replies(request: Request, supplied: ApprovalKey = None) -> Response:
+    async with workflow_client(request, require_approval_key(supplied)) as client:
+        return relay(await exchange(client, "GET", "/api/v1/email-workflows/pending-replies"))
+
+
 @router.get("/{run_id}")
 async def preview(run_id: UUID, request: Request, supplied: ApprovalKey = None) -> Response:
     async with workflow_client(request, require_approval_key(supplied)) as client:
-        return relay(await exchange(client, "GET", f"/api/v1/email-workflows/{run_id}/approval-preview"))
+        result = await exchange(client, "GET", f"/api/v1/email-workflows/{run_id}/approval-preview")
+    if not result.is_success:
+        return relay(result)
+    return JSONResponse(
+        {**result.json(), "chat_handoff_ready": bool(os.environ.get("SUPPLYGUARD_CHAT_HANDOFF_API_KEY"))},
+        headers={"Cache-Control": "no-store"},
+    )
 
 
 async def read_action(request: Request) -> dict:
@@ -101,11 +126,35 @@ async def apply_action(run_id: UUID, action: Action, request: Request, supplied:
     async with workflow_client(request, website_key) as client:
         if action == "prepare":
             payload = {name: payload[name] for name in ("checkpoint_id", "reply_body") if name in payload}
-        if action in {"send", "reconcile"}:
+        if action in {"send", "approve-chat", "reconcile"}:
             current = await exchange(client, "GET", workflow + "/approval-preview")
             if not current.is_success:
                 return relay(current)
             plan = current.json()["delivery"].get("plan") or {}
-            if plan.get("provider") != "gmail_api":
+            if action == "approve-chat":
+                if not os.environ.get("SUPPLYGUARD_CHAT_HANDOFF_API_KEY"):
+                    raise HTTPException(503, "The ChatGPT Gmail handoff is not configured.")
+                if plan.get("provider") != "chatgpt":
+                    raise HTTPException(409, "Prepare a ChatGPT Gmail preview before approving the handoff.")
+            elif plan.get("provider") != "gmail_api":
                 raise HTTPException(409, "Prepare a direct Gmail preview before sending or checking delivery.")
         return relay(await exchange(client, "POST", workflow + PATHS[action], json=payload))
+
+
+@router.post("/chat/{run_id}/{action}")
+async def chat_handoff(run_id: UUID, action: ChatAction, request: Request, supplied: HandoffKey = None) -> Response:
+    require_handoff_key(supplied)
+    payload = await read_action(request)
+    workflow = f"/api/v1/email-workflows/{run_id}"
+    async with workflow_client(request, APPROVAL_API_KEY) as client:
+        if action == "prepare" and not isinstance(payload.get("chat_parent"), dict):
+            raise HTTPException(422, "Supply the original message details verified by ChatGPT Gmail.")
+        if action in {"claim", "receipt"}:
+            current = await exchange(client, "GET", workflow + "/approval-preview")
+            if not current.is_success:
+                return relay(current)
+            delivery = current.json()["delivery"]
+            plan = delivery.get("plan") or {}
+            if plan.get("provider") != "chatgpt" or payload.pop("plan_hash", None) != delivery["plan_hash"]:
+                raise HTTPException(409, "The handoff no longer matches the live approval preview.")
+        return relay(await exchange(client, "POST", workflow + CHAT_PATHS[action], json=payload))
