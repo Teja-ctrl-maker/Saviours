@@ -67,7 +67,7 @@
         return `/api/v1/approval-email/${encodeURIComponent(runId)}${action ? "/" + action : ""}`;
     }
 
-    function renderQueue(replies) {
+    function renderQueue(replies, warning) {
         const rows = replies.map(({run_id, subject, kind}) => {
             const row = document.createElement("tr");
             row.insertCell().textContent = subject;
@@ -88,7 +88,8 @@
         byId("emailQueueTable").hidden = replies.length === 0;
         queueStatus.textContent = replies.length
             ? `${replies.length} supplier ${replies.length === 1 ? "reply awaits" : "replies await"} approval.`
-            : "No supplier replies are awaiting approval.";
+            : warning ? "No sample replies are awaiting approval." : "No supplier replies are awaiting approval.";
+        if (warning) queueStatus.textContent += " " + warning;
         updateApprovalCount(replies.length);
     }
 
@@ -96,7 +97,7 @@
         const currentGeneration = generation;
         try {
             const result = await call(path("queue"), reviewKey);
-            if (currentGeneration === generation) renderQueue(result.replies);
+            if (currentGeneration === generation) renderQueue(result.replies, result.warning);
         } catch (error) {
             if (currentGeneration === generation) queueStatus.textContent = error.message;
         }
@@ -308,7 +309,7 @@
             byId("lockEmailApproval").hidden = false;
             byId("refreshEmailQueue").hidden = false;
             byId("emailQueue").hidden = false;
-            renderQueue(result.replies);
+            renderQueue(result.replies, result.warning);
         } catch (error) {
             if (currentGeneration === generation) queueStatus.textContent = error.message;
         } finally {

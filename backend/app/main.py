@@ -9,7 +9,7 @@ from pathlib import Path
 
 from backend import PROJECT_ROOT
 from secrets import token_urlsafe
-from backend.app.db import approve_linked_disruption,check_ready,init_db,get,get_reports,idem_get,idem_set
+from backend.app.db import approve_linked_disruption,check_ready,init_db,get,get_reports,find_submission
 from backend.app.schemas import IncidentIn,ApprovalIn,IncidentLookup
 from backend.app.config import APPROVAL_API_KEY, DATABASE_PATH, database_storage
 from backend.app.email_approvals import require_approval_key, router as email_approval_router
@@ -76,11 +76,10 @@ def health():
             "storage":database_storage()}
 @app.post("/api/v1/incidents/ingest")
 def ingest(payload:IncidentIn,idempotency_key:str=Header(...,alias="Idempotency-Key")):
-    old=idem_get(idempotency_key)
-    if old:
-        row=get(old)
-        if row:return json.loads(row["report"])
-    incident_id=str(uuid.uuid4());result=run(payload,incident_id);idem_set(idempotency_key,incident_id);return result
+    saved = find_submission(idempotency_key, payload.model_dump())
+    if saved is not None:
+        return saved
+    return run(payload, str(uuid.uuid4()), submission_key=idempotency_key)
 @app.post("/api/v1/incidents/lookup")
 def lookup_incidents(payload: IncidentLookup, response: Response):
     ids = list(dict.fromkeys(str(incident_id) for incident_id in payload.incident_ids))

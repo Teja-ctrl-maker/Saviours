@@ -7,14 +7,26 @@ from decimal import Decimal,ROUND_HALF_UP
 from itertools import combinations
 from datetime import datetime,timezone
 from backend.app.config import HITL_EXPOSURE_THRESHOLD,HITL_CONFIDENCE_THRESHOLD
-from backend.app.db import audit, save, save_approval
+from backend.app.db import audit, save, save_approval, save_submission
 DATA=PROJECT_ROOT / "data"
 def money(x): return Decimal(str(x)).quantize(Decimal("0.01"),rounding=ROUND_HALF_UP)
+DELAY_PATTERNS = (
+    r"\bdelay(?:ed)?\s*(?:(?:by|of|is)\s+|:\s*)?(\d+)\s*days?\b",
+    r"\b(\d+)-day delay\b",
+    r"\b(\d+)\s*days?\s+(?:late|behind schedule|of delay)\b",
+)
+
+
+def extract_delay(text):
+    delays = {int(value) for pattern in DELAY_PATTERNS for value in re.findall(pattern, text, re.I)}
+    return next(iter(delays)) if len(delays) == 1 else None
+
+
 def extract(text,name,typ,date,supplier=None,product=None,delay=None):
     supplier=supplier or (re.search(r"\bSUP-[A-Z]\b",text,re.I).group(0).upper() if re.search(r"\bSUP-[A-Z]\b",text,re.I) else None)
     product=product or (re.search(r"\bPRD-[A-Z0-9-]+\b",text,re.I).group(0).upper() if re.search(r"\bPRD-[A-Z0-9-]+\b",text,re.I) else None)
-    m=re.search(r"(\d+)\s*days?",text,re.I)
-    return {"supplier_id":supplier,"product_id":product,"delay_days":delay if delay is not None else (int(m.group(1)) if m else None),"source_name":name,"source_type":typ,"source_date":date or "1970-01-01","text":text}
+
+    return {"supplier_id":supplier,"product_id":product,"delay_days":delay if delay is not None else extract_delay(text),"source_name":name,"source_type":typ,"source_date":date or "1970-01-01","text":text}
 def resolve(src):
     rank={"OFFICIAL":4,"ERP":3,"SUPPLIER":2,"UNVERIFIED":1}
     good=[x for x in src if x["supplier_id"] and x["product_id"] and x["delay_days"] is not None]
@@ -100,7 +112,7 @@ def backup_options(payload, selected, orders):
     return supplier_plan_options(offers, qty, payload.required_delivery_days, original_total)
 
 
-def run(payload,incident_id,oldfacts=None,approved=False,backup_plan_id=None):
+def run(payload,incident_id,oldfacts=None,approved=False,backup_plan_id=None, *, submission_key=None):
     start=datetime.now(timezone.utc)
     if oldfacts is None:
         src=[extract(payload.notice_text,payload.source_name,payload.source_type,payload.source_date,payload.supplier_id,payload.product_id,payload.delay_days)]
@@ -111,7 +123,10 @@ def run(payload,incident_id,oldfacts=None,approved=False,backup_plan_id=None):
         if approved:
             raise BackupPlanUnavailable
         report={"incident_id":incident_id,"status":"FAILED","confidence_score":confidence,"affected_pos":[],"financial_breakdown":{},"recommended_plan":{"action":"FAILED","reason":"Could not extract supplier/product/delay"},"citations":[],"conflict_alerts":alerts,"metrics":{"latency_ms":0,"total_tokens":0,"estimated_cost_usd":0}}
-        save(incident_id,"FAILED",payload.model_dump(),facts,report);return report
+        if submission_key is not None:
+            return save_submission(submission_key, payload.model_dump(), facts, report)
+        save(incident_id,"FAILED",payload.model_dump(),facts,report)
+        return report
     pos = matching_orders(selected)
     po_value = sum((Decimal(p["po_value_inr"]) for p in pos), Decimal(0))
     if not pos:confidence=min(confidence,0.6)
@@ -137,6 +152,8 @@ def run(payload,incident_id,oldfacts=None,approved=False,backup_plan_id=None):
       "recommended_plan":recommendation,"citations":terms["citations"],"conflict_alerts":alerts,
       "metrics":{"latency_ms":round((datetime.now(timezone.utc)-start).total_seconds()*1000,2),"total_tokens":0,"estimated_cost_usd":0.0},
       "review":{"required":status=="PAUSED_HITL_REQUIRED","approved":approved}}
+    if submission_key is not None:
+        return save_submission(submission_key, payload.model_dump(), facts, report)
     if approved:
         report["approved_plan"] = plan
         if not save_approval(incident_id, report):

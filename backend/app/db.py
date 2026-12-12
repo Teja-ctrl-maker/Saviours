@@ -54,20 +54,15 @@ def get_reports(incident_ids):
     reports = {row["id"]: json.loads(row["report"]) for row in rows}
     return [reports[incident_id] for incident_id in incident_ids if incident_id in reports]
 
-def idem_get(k):
-    with closing(db()) as c:
-        r=c.execute("SELECT incident_id FROM idem WHERE key=?",(k,)).fetchone()
-        return r["incident_id"] if r else None
-def idem_set(k,i):
-    with closing(db()) as c, c: c.execute("INSERT OR IGNORE INTO idem VALUES(?,?)",(k,i))
 def audit(event,details):
     with closing(db()) as c, c: c.execute("INSERT INTO audit(event,details) VALUES(?,?)",(event,json.dumps(details)))
 
 
-def _linked_submission(connection, key, submitted):
-    row = connection.execute("""
-        SELECT request, report FROM incidents JOIN linked_idem ON incidents.id = linked_idem.incident_id
-        WHERE linked_idem.key = ?
+def _submission(connection, key, submitted, linked):
+    table = "linked_idem" if linked else "idem"
+    row = connection.execute(f"""
+        SELECT request, report FROM incidents JOIN {table} ON incidents.id = {table}.incident_id
+        WHERE {table}.key = ?
     """, (key,)).fetchone()
     if row is None:
         return None
@@ -76,24 +71,26 @@ def _linked_submission(connection, key, submitted):
     return json.loads(row["report"])
 
 
-def find_linked_submission(key, submitted):
+def find_submission(key, submitted, *, linked=False):
     with closing(db()) as connection:
-        return _linked_submission(connection, key, submitted)
+        return _submission(connection, key, submitted, linked)
 
 
-def save_linked_submission(key, submitted, report):
+def save_submission(key, submitted, facts, report, *, linked=False):
+    table = "linked_idem" if linked else "idem"
     with closing(db()) as connection, connection:
         connection.execute("BEGIN IMMEDIATE")
-        prior = _linked_submission(connection, key, submitted)
+        prior = _submission(connection, key, submitted, linked)
         if prior is not None:
             return prior
         incident_id = report["incident_id"]
         connection.execute("INSERT INTO incidents VALUES (?, ?, ?, ?, ?)",
                            (incident_id, report["status"], json.dumps(submitted),
-                            json.dumps({"po_linked": True}), json.dumps(report)))
-        connection.execute("INSERT INTO linked_idem VALUES (?, ?)", (key, incident_id))
+                            json.dumps(facts), json.dumps(report)))
+        connection.execute(f"INSERT INTO {table} VALUES (?, ?)", (key, incident_id))
         connection.execute("INSERT INTO audit(event,details) VALUES (?, ?)",
-                           ("linked_disruption_saved", json.dumps({"incident_id": incident_id})))
+                           ("linked_disruption_saved" if linked else "incident_" + report["status"],
+                            json.dumps({"incident_id": incident_id})))
         return report
 
 

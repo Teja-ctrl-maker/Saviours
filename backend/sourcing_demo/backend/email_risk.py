@@ -104,7 +104,10 @@ def assess_backup(context: dict, request: EmailRiskRequest, deadline: date) -> d
     if not arrival:
         return result
     if not request.complete_quantity_confirmed:
-        return dict(result, status="PENDING_COMPLETE_DELIVERY_EVIDENCE")
+        if (arrival.kind != "ESTIMATED_ARRIVAL" or arrival.day <= deadline
+                or not request.outstanding_units):
+            return dict(result, status="PENDING_COMPLETE_DELIVERY_EVIDENCE")
+        result["conditional_on_outstanding_at_deadline"] = True
     if arrival.kind == "REPORTED_RECEIPT" or arrival.day <= deadline:
         return dict(result, status="NOT_NEEDED", backup_cost_inr="0.00")
     if request.as_of_ist > deadline:
@@ -155,6 +158,10 @@ def describe_risk(order: dict, penalty: dict, sourcing: dict, request: EmailRisk
         basis = "Actual-basis" if penalty["status"] == "ACTUAL_BASIS" else "Projected"
         summary.append(f"{basis} contract damages are INR {penalty['penalty_inr']} "
                        f"after {penalty['grace_days']} grace day(s) and {penalty['chargeable_days']} chargeable day(s).")
+    if sourcing.get("conditional_on_outstanding_at_deadline") and sourcing["status"] == "WAREHOUSE_COVERS":
+        summary.append("Verified warehouse stock can cover the outstanding units if they miss the deadline.")
+    elif sourcing.get("conditional_on_outstanding_at_deadline") and sourcing["status"] == "VERIFIED_PLAN":
+        summary.append("An on-time backup plan is available if the outstanding units miss the deadline.")
     if exposure is not None:
         qualifier = "at least " if lower_bound else ""
         summary.append(f"Estimated financial exposure is {qualifier}INR {exposure}.")

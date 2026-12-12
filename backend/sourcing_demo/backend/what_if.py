@@ -181,7 +181,14 @@ def compare(incident_id: UUID, revision: int, saved: dict, request: WhatIfReques
     unknown_vendors = sorted(policy_vendors - {offer["vendor_id"] for offer in incident.sourcing.offers})
     if unknown_vendors:
         raise ScenarioInputError(f"No matching ERP offers for sourcing policy vendor IDs {', '.join(unknown_vendors)}.")
-    baseline = scenario_report(incident, incident.arrival, incident.sourcing)
+    eligible, _ = robust_sourcing.eligible_offers(incident.sourcing, policy)
+    eligible_ids = {offer.vendor_id for offer in eligible}
+
+    def eligible_pool(pool):
+        return replace(pool, offers=tuple(offer for offer in pool.offers if offer["vendor_id"] in eligible_ids))
+
+    baseline_pool = eligible_pool(incident.sourcing)
+    baseline = scenario_report(incident, incident.arrival, baseline_pool)
     results = []
     stress_cases = []
     for scenario in request.scenarios:
@@ -190,7 +197,8 @@ def compare(incident_id: UUID, revision: int, saved: dict, request: WhatIfReques
             arrival = add_days(incident.arrival, scenario.incumbent_extra_days)
         except ScenarioInputError as error:
             raise ScenarioInputError(f"Scenario {scenario.name!r}: {error}") from error
-        report = scenario_report(incident, arrival, pool)
+        scenario_pool = eligible_pool(pool)
+        report = scenario_report(incident, arrival, scenario_pool)
         delta = report_delta(baseline, report)
         stress_cases.append(robust_sourcing.StressCase(
             name=scenario.name,
@@ -202,7 +210,7 @@ def compare(incident_id: UUID, revision: int, saved: dict, request: WhatIfReques
             assumptions=scenario,
             report=report,
             delta_from_baseline=delta,
-            explanations=explain(baseline, report, incident.sourcing, pool, scenario, delta),
+            explanations=explain(baseline, report, baseline_pool, scenario_pool, scenario, delta),
         ))
     recommendation = robust_sourcing.recommend(
         incident.sourcing, stress_cases, policy, baseline["financial_breakdown"]["backup_cost"],

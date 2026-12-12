@@ -90,12 +90,18 @@ async def saved_chatgpt_output(supplied: ApprovalKey = None) -> Response:
 
 @router.get("/queue")
 async def pending_replies(request: Request, supplied: ApprovalKey = None) -> Response:
-    async with workflow_client(request, require_approval_key(supplied)) as client:
-        result = await exchange(client, "GET", "/api/v1/email-workflows/pending-replies")
-    if not result.is_success:
-        return relay(result)
-    return JSONResponse({"replies": pending_sample_replies() + result.json()["replies"]},
-                        headers={"Cache-Control": "no-store"})
+    key = require_approval_key(supplied)
+    replies = pending_sample_replies()
+    try:
+        async with workflow_client(request, key) as client:
+            result = await exchange(client, "GET", "/api/v1/email-workflows/pending-replies")
+        if not result.is_success:
+            raise HTTPException(result.status_code)
+        replies.extend(result.json()["replies"])
+    except (HTTPException, ValueError, KeyError, TypeError):
+        return JSONResponse({"replies": replies, "warning": "Email workflow replies are temporarily unavailable."},
+                            headers={"Cache-Control": "no-store"})
+    return JSONResponse({"replies": replies}, headers={"Cache-Control": "no-store"})
 
 
 @router.get("/{run_id}")

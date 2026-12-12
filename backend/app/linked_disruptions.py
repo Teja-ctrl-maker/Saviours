@@ -8,7 +8,7 @@ from fastapi import APIRouter, Header, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
 from backend.app.config import APPROVAL_API_KEY, HITL_CONFIDENCE_THRESHOLD
-from backend.app.db import find_linked_submission, save_linked_submission
+from backend.app.db import find_submission, save_submission
 from backend.app.email_approvals import exchange, relay, workflow_client
 
 router = APIRouter(prefix="/api/v1/incidents")
@@ -92,7 +92,7 @@ async def ingest_linked_disruption(
     idempotency_key: Annotated[str, Header(alias="Idempotency-Key", pattern=r"^[!-~]{1,128}$")],
 ):
     submitted = payload.model_dump(mode="json")
-    saved = find_linked_submission(idempotency_key, submitted)
+    saved = find_submission(idempotency_key, submitted, linked=True)
     if saved is not None:
         return saved
     async with workflow_client(request, APPROVAL_API_KEY) as client:
@@ -100,4 +100,4 @@ async def ingest_linked_disruption(
     if not outcome.is_success:
         return relay(outcome)
     report = incident_report(str(uuid4()), payload, outcome.json())
-    return save_linked_submission(idempotency_key, submitted, report)
+    return save_submission(idempotency_key, submitted, {"po_linked": True}, report, linked=True)
