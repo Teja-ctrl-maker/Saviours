@@ -221,7 +221,7 @@ table{width:100%;border-collapse:collapse}th{text-align:left;color:#8995a8;font-
    <div class="heading"><div><div class="eyebrow">BENCHMARK & VALIDATION</div><h1>Dataset Evaluation</h1><p class="sub">Browse the alternate-supplier benchmark and inspect actual-versus-expected outcomes across 1,500 synthetic scenarios.</p></div><button class="btn" onclick="loadEvaluation()">↻ Refresh results</button></div>
    <div id="evalNotice" class="callout" style="margin-bottom:16px">Loading evaluation results from the backend…</div>
    <div class="cards">
-    <div class="card metric"><div class="metric-top">Exact-match accuracy <span class="metric-icon">％</span></div><strong id="evAccuracy">—</strong><small>Matches across five comparison fields</small></div>
+    <div class="card metric"><div class="metric-top">Agreement with expected plans <span class="metric-icon">％</span></div><strong id="evAccuracy">—</strong><small>Matches across five comparison fields</small></div>
     <div class="card metric"><div class="metric-top">Scenarios tested <span class="metric-icon">▤</span></div><strong id="evTotal">—</strong><small>Rows in the evaluation benchmark</small></div>
     <div class="card metric"><div class="metric-top">Exact matches <span class="metric-icon">✓</span></div><strong id="evMatches">—</strong><small class="positive">Matched expected plans</small></div>
     <div class="card metric"><div class="metric-top">Failed scenarios <span class="metric-icon">!</span></div><strong id="evFailed">—</strong><small>Cases requiring investigation</small></div>
@@ -235,7 +235,7 @@ table{width:100%;border-collapse:collapse}th{text-align:left;color:#8995a8;font-
     <div class="tablewrap"><table><thead><tr><th>PO ID</th><th>Actual outcome</th><th>Expected outcome</th><th>Actual cost</th><th>Expected cost</th><th>Unfilled</th><th>Match</th><th></th></tr></thead><tbody id="evalRows"><tr><td colspan="8" class="empty">Loading…</td></tr></tbody></table></div>
     <div style="display:flex;justify-content:space-between;align-items:center;margin-top:14px"><small class="muted" id="evalPageInfo">—</small><div style="display:flex;gap:8px"><button class="btn small" id="evalPrev" onclick="changeEvalPage(-1)">← Previous</button><button class="btn small" id="evalNext" onclick="changeEvalPage(1)">Next →</button></div></div>
    </div>
-   <div class="panel" id="evalDetailPanel" style="display:none"><div class="panelhead"><h3 id="evalDetailTitle">Scenario detail</h3><button class="btn small" onclick="$('evalDetailPanel').style.display='none'">Close</button></div><div id="evalDetailContent"></div></div>
+   <div class="panel" id="evalDetailPanel" style="display:none"><div class="panelhead"><h3 id="evalDetailTitle">Scenario detail</h3><button class="btn small" onclick="closeEvalScenario()">Close</button></div><div id="evalDetailContent"></div></div>
    <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:18px"><a class="btn" href="/api/v1/evaluation/summary" target="_blank">Open summary JSON ↗</a><a class="btn" href="/api/v1/evaluation/scenarios?limit=200" target="_blank">Open first 200 results JSON ↗</a></div>
   </section>
 
@@ -427,6 +427,7 @@ function renderChart(){
 }
 
 let evalOffset=0, evalTotal=0, evalSummaryLoaded=false;
+let evaluationListVersion = 0, evaluationDetailVersion = 0;
 function esc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function fmtPaise(v){return v===''||v===null||v===undefined?'—':money(Number(v)/100)}
 async function loadEvaluation(){
@@ -442,24 +443,62 @@ async function loadEvaluation(){
  }catch(e){$('evalNotice').textContent='Evaluation results could not be loaded: '+e.message+'. Confirm the evaluation_results files exist and restart the backend.';$('evalNotice').style.background='#fff3df';$('evalNotice').style.color='#95600c'}
 }
 async function loadEvaluationRows(){
+ const version = ++evaluationListVersion;
+ const offset = evalOffset;
+ $('evalPrev').disabled = true;
+ $('evalNext').disabled = true;
  try{
   const q=encodeURIComponent($('evalSearch').value.trim()), st=encodeURIComponent($('evalStatus').value);
-  const r=await fetch(`/api/v1/evaluation/scenarios?q=${q}&status=${st}&limit=50&offset=${evalOffset}`);const d=await r.json();if(!r.ok)throw new Error(d.detail||'Could not load scenarios');
+  const r=await fetch(`/api/v1/evaluation/scenarios?q=${q}&status=${st}&limit=50&offset=${offset}`);const d=await r.json();if(!r.ok)throw new Error(d.detail||'Could not load scenarios');
+  if (version !== evaluationListVersion) return;
   evalTotal=d.total;
   $('evalRows').innerHTML=d.items.length?d.items.map(x=>`<tr><td class="id">${esc(x.po_id)}</td><td>${esc(x.actual_status)}</td><td>${esc(x.expected_status)}</td><td>${fmtPaise(x.actual_cost_paise)}</td><td>${fmtPaise(x.expected_cost_paise)}</td><td>${esc(x.actual_unfilled_units)}</td><td><span class="status ${x.exact_match==='True'?'done':'failed'}">${x.exact_match==='True'?'MATCH':'MISMATCH'}</span></td><td><button class="btn small" onclick="viewEvalScenario('${esc(x.po_id)}')">Details</button></td></tr>`).join(''):'<tr><td colspan="8" class="empty">No matching scenarios.</td></tr>';
-  const start=evalTotal?evalOffset+1:0,end=Math.min(evalOffset+d.items.length,evalTotal);$('evalPageInfo').textContent=`Showing ${start}–${end} of ${evalTotal.toLocaleString()} scenarios`;
-  $('evalPrev').disabled=evalOffset===0;$('evalNext').disabled=evalOffset+50>=evalTotal;
- }catch(e){$('evalRows').innerHTML=`<tr><td colspan="8" class="empty">${esc(e.message)}</td></tr>`}
+  const start=d.items.length ? offset+1 : 0,end=d.items.length ? offset+d.items.length : 0;$('evalPageInfo').textContent=`Showing ${start}–${end} of ${evalTotal.toLocaleString()} scenarios`;
+  $('evalPrev').disabled=offset===0;$('evalNext').disabled=offset+50>=evalTotal;
+ }catch(e){if (version !== evaluationListVersion) return;
+  $('evalPageInfo').textContent = 'Results unavailable';
+  $('evalRows').innerHTML=`<tr><td colspan="8" class="empty">${esc(e.message)}</td></tr>`}
 }
 function changeEvalPage(delta){evalOffset=Math.max(0,evalOffset+delta*50);loadEvaluationRows()}
+function closeEvalScenario() {
+  ++evaluationDetailVersion;
+  $('evalDetailPanel').style.display='none';
+}
+
+function evaluationPlan(title, plan) {
+  if (!plan) return `<section><h4>${title}</h4><p>Plan details are unavailable for this saved evaluation run.</p></section>`;
+  const allocations = plan.allocations ?? [];
+  const rows = allocations.map(row => `<tr><td>${esc(row.supplier_id)}</td><td>${esc(row.quote_id)}</td><td>${esc(row.units)}</td><td>${esc(row.arrival_date)}</td><td>${fmtPaise(row.landed_cost_paise)}</td></tr>`).join('');
+  return `<section><h4>${title}</h4>
+    <div class="kpirow"><span>Outcome</span><b>${esc(plan.plan_status)}</b></div>
+    <div class="kpirow"><span>Landed cost</span><b>${fmtPaise(plan.landed_cost_paise)}</b></div>
+    <div class="kpirow"><span>Full-order arrival</span><b>${esc(plan.full_arrival_date ?? '—')}</b></div>
+    <div class="kpirow"><span>On-time capacity</span><b>${esc(plan.maximum_on_time_units_up_to_two_suppliers ?? '—')}</b></div>
+    <div class="kpirow"><span>Unfilled units</span><b>${esc(plan.unfilled_units)}</b></div>
+    ${rows ? `<div class="tablewrap"><table><thead><tr><th>Supplier</th><th>Quote</th><th>Units</th><th>Arrival</th><th>Landed cost</th></tr></thead><tbody>${rows}</tbody></table></div>`
+           : '<p>No allocation covers the full order on time.</p>'}</section>`;
+}
+
 async function viewEvalScenario(po){
+ const version = ++evaluationDetailVersion;
+ $('evalDetailContent').textContent = 'Loading scenario…';
+ $('evalDetailTitle').textContent = 'Scenario detail · ' + po;
+ $('evalDetailPanel').style.display = 'block';
  try{
   const r=await fetch('/api/v1/evaluation/scenarios/'+encodeURIComponent(po));const d=await r.json();if(!r.ok)throw new Error(d.detail||'Not found');
-  const c=d.comparison, sc=d.scenario, ep=d.expected_plan;
-  $('evalDetailTitle').textContent='Scenario detail · '+po;
-  $('evalDetailContent').innerHTML=`<div class="kpirow"><span>Scenario</span><b>${esc(sc.scenario_id)}</b></div><div class="kpirow"><span>Material</span><b>${esc(sc.material_name)} (${esc(sc.material_id)})</b></div><div class="kpirow"><span>Required units</span><b>${esc(sc.units_to_source)} ${esc(sc.unit)}</b></div><div class="kpirow"><span>Delivery deadline</span><b>${esc(sc.delivery_deadline)}</b></div><div class="kpirow"><span>Profile</span><b>${esc(sc.profile)}</b></div><div class="kpirow"><span>Actual / expected outcome</span><b>${esc(c.actual_status)} / ${esc(c.expected_status)}</b></div><h4>Expected allocations</h4><pre class="resultbox">${esc(JSON.stringify(ep?.allocations||[],null,2))}</pre><h4>Available offer evidence (${d.offers.length} quotes)</h4><pre class="resultbox">${esc(JSON.stringify(d.offers,null,2))}</pre>`;
-  $('evalDetailPanel').style.display='block';$('evalDetailPanel').scrollIntoView({behavior:'smooth'});
- }catch(e){toast('Could not load scenario: '+e.message)}
+  if (version !== evaluationDetailVersion) return;
+  const {comparison, scenario, expected_plan, actual_plan, offers} = d;
+  $('evalDetailContent').innerHTML=`
+    <div class="kpirow"><span>Scenario</span><b>${esc(scenario.scenario_id)}</b></div>
+    <div class="kpirow"><span>Material</span><b>${esc(scenario.material_name)} (${esc(scenario.material_id)})</b></div>
+    <div class="kpirow"><span>Required units</span><b>${esc(scenario.units_to_source)} ${esc(scenario.unit)}</b></div>
+    <div class="kpirow"><span>Delivery deadline</span><b>${esc(scenario.delivery_deadline)}</b></div>
+    <div class="kpirow"><span>Profile</span><b>${esc(scenario.profile)}</b></div>
+    <div class="kpirow"><span>Comparison</span><b>${comparison.exact_match === 'True' ? 'MATCH' : 'MISMATCH · ' + esc(comparison.failed_checks || 'See plans below')}</b></div>
+    <div class="formgrid">${evaluationPlan('Actual plan', actual_plan)}${evaluationPlan('Expected plan', expected_plan)}</div>
+    <details><summary>Available offer evidence (${offers.length} quotes)</summary><pre class="resultbox">${esc(JSON.stringify(offers,null,2))}</pre></details>`;
+  $('evalDetailPanel').scrollIntoView({behavior:'smooth'});
+ }catch(e){if (version === evaluationDetailVersion) $('evalDetailContent').textContent = 'Could not load scenario. ' + e.message}
 }
 
 function renderSuppliers(){let data=[['SUP-A','Apex Components','₹630','685','14 days','Kochi'],['SUP-C','Crestline Materials','₹1,003','679','14 days','Bengaluru'],['SUP-D','Delta Logistics Parts','₹618','702','15 days','Chennai'],['SUP-E','Evergreen Components','₹250','1,311','14 days','Hyderabad'],['SUP-F','Falcon Manufacturing','₹648','795','13 days','Pune'],['SUP-G','GigaParts India','₹270','341','16 days','Coimbatore'],['SUP-H','Horizon Industrial','₹123.60','460','18 days','Mumbai']];$('supplierRows').innerHTML=data.map(x=>`<tr>${x.map(y=>`<td>${y}</td>`).join('')}</tr>`).join('')}

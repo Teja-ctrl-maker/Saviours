@@ -184,7 +184,7 @@ def evaluation_scenarios(
     limit: int = Query(default=50, ge=1, le=200),
     offset: int = Query(default=0, ge=0)
 ):
-    rows = _read_eval_rows()
+    rows = [{k: v for k, v in row.items() if k != "actual_plan_json"} for row in _read_eval_rows()]
     query = q.strip().lower()
     if query:
         rows = [r for r in rows if query in " ".join(str(v) for v in r.values()).lower()]
@@ -202,12 +202,14 @@ def evaluation_scenario_detail(po_id: str):
     scenarios = _read_jsonl(EVAL_DATA / "scenarios.jsonl")
     expected = _read_jsonl(EVAL_DATA / "expected_plans.jsonl")
     offers = _read_jsonl(EVAL_DATA / "offers.jsonl")
-    scenario = next((s for s in scenarios if s["po_id"].upper() == po_id.upper()), None)
+    sid = result["scenario_id"]
+    scenario = next((s for s in scenarios if s["scenario_id"] == sid and s["po_id"].upper() == po_id.upper()), None)
     if scenario is None:
         raise HTTPException(404, "Scenario source record not found")
-    sid = scenario["scenario_id"]
+    saved_actual = result.pop("actual_plan_json", None)
     return {
         "comparison": result,
+        "actual_plan": json.loads(saved_actual) if saved_actual else None,
         "scenario": scenario,
         "expected_plan": next((p for p in expected if p["scenario_id"] == sid), None),
         "offers": [o for o in offers if o["scenario_id"] == sid]
