@@ -176,6 +176,14 @@ def plan_rank(candidate):
             tuple((offer.vendor_id, offer.arrival, units) for offer, units in allocations))
 
 
+def available_capacity(offers, case):
+    by_vendor = {}
+    for offer in offers:
+        if offer.on_time(case):
+            by_vendor[offer.vendor_id] = max(by_vendor.get(offer.vendor_id, 0), offer.capacity)
+    return sum(sorted(by_vendor.values(), reverse=True)[:2])
+
+
 def recommend(pool: SourcingPool, scenarios: list[StressCase], policy: SourcingPolicy,
               baseline_backup_cost: str | None) -> dict:
     offers, excluded = eligible_offers(pool, policy)
@@ -183,11 +191,8 @@ def recommend(pool: SourcingPool, scenarios: list[StressCase], policy: SourcingP
     cases = [baseline, *scenarios]
     demands = [pool.total_units - case.warehouse_units for case in cases]
     max_units = max(demands)
-    capacity_by_vendor = {}
-    for offer in offers:
-        capacity_by_vendor[offer.vendor_id] = max(capacity_by_vendor.get(offer.vendor_id, 0), offer.capacity)
     # Require the best achievable baseline coverage before comparing worst cases.
-    baseline_floor = min(demands[0], sum(sorted(capacity_by_vendor.values(), reverse=True)[:2]))
+    baseline_floor = min(demands[0], available_capacity(offers, baseline))
     groups = list(candidate_groups(offers, cases, demands))
     # A feasible gap remains feasible if the allowed shortfall increases.
     lower, upper = -1, max_units
@@ -213,7 +218,9 @@ def recommend(pool: SourcingPool, scenarios: list[StressCase], policy: SourcingP
     coverage = []
     for case, demand in zip(cases, demands, strict=True):
         on_time = sum(units for offer, units in allocations if offer.on_time(case))
-        coverage.append({"scenario_name": case.name, "warehouse_units": case.warehouse_units,
+        capacity = available_capacity(offers, case)
+        coverage.append({"minimum_original_supplier_units": max(0, demand - capacity),
+                         "eligible_backup_capacity": capacity, "scenario_name": case.name, "warehouse_units": case.warehouse_units,
                          "on_time_supplier_units": on_time, "unfilled_units": max(0, demand - on_time),
                          "surplus_on_time_supplier_units": max(0, on_time - demand)})
     landed = Decimal(cost) / 100

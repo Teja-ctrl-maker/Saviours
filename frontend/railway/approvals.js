@@ -250,7 +250,7 @@
         if (review.saved_chatgpt) {
             help.textContent = "Saved ChatGPT output from the original procurement test.";
         } else if (sample) {
-            help.textContent = "This fictional receipt has no email recipient. Approval records your review on this page.";
+            help.textContent = "This sample reply has no email recipient. Approval records your review on this page.";
         } else if (chat && !study && delivery.status === "PENDING_APPROVAL") {
             help.textContent = "Waiting for ChatGPT to review the penalty and backup evidence before you approve this reply.";
         } else if (chat) {

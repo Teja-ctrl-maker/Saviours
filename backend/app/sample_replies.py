@@ -82,6 +82,14 @@ def sample_preview(incident_id: str) -> dict | None:
     if row is None:
         return None
     plan = json.loads(row["plan"])
+    if "recovery" in plan:
+        recovery = plan["recovery"]
+        workflow = {"run_id": incident_id, "status": "COMPLETED",
+                    "assessment": {"response": {"summary": recovery["summary"]}},
+                    "report": {**plan["recovery"], "reply_draft": plan["body"]}}
+        return {"workflow": workflow, "delivery": {"plan": plan, "plan_hash": row["plan_hash"],
+                "direct_ready": False, "approved_at_utc": row["approved_at_utc"],
+                "status": "SAMPLE_APPROVED" if row["approved_at_utc"] else "PENDING_APPROVAL"}}
     calc = plan["calculation"]
     incident = json.loads(get(incident_id)["report"])
     return {
@@ -101,6 +109,21 @@ def sample_preview(incident_id: str) -> dict | None:
             "approved_at_utc": row["approved_at_utc"],
         },
     }
+
+
+def queue_recovery_reply(plan):
+    from uuid import uuid4
+
+    encoded = json.dumps(plan, ensure_ascii=False, sort_keys=True)
+    digest = sha256(encoded.encode()).hexdigest()
+    with closing(db()) as connection, connection:
+        connection.execute("BEGIN IMMEDIATE")
+        same = connection.execute("SELECT incident_id, approved_at_utc FROM sample_replies WHERE plan_hash = ?", (digest,)).fetchone()
+        if same:
+            return {"run_id": same["incident_id"], "status": "approved" if same["approved_at_utc"] else "pending"}
+        run_id = str(uuid4())
+        connection.execute("INSERT INTO sample_replies VALUES (?, ?, ?, NULL)", (run_id, encoded, digest))
+    return {"run_id": run_id, "status": "pending"}
 
 
 def approve_sample_reply(incident_id: str, expected_hash: str) -> dict:

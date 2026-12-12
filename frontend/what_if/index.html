@@ -89,6 +89,16 @@
             <div id="shortfall-card"><dt>Worst-case shortfall</dt><dd id="shortfall"></dd><small>Across baseline and simulated delay</small></div>
           </dl>
 
+          <section class="rationale">
+            <h3>Original supplier recovery</h3>
+            <p id="recovery-minimum"></p>
+            <form id="recovery-form">
+              <label>Confirmation cutoff (IST)<input required type="datetime-local" id="confirmation-cutoff"></label>
+              <label>Website approval key<input required type="password" id="recovery-key" autocomplete="off"></label>
+              <button id="queue-recovery" type="submit" disabled>Queue sample reply for review</button>
+              <p role="status" id="recovery-status"></p>
+            </form>
+          </section>
           <div class="table-wrap">
             <table>
               <caption>Supplier allocation</caption>

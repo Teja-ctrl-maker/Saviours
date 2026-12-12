@@ -18,6 +18,30 @@ let incidentId;
 let incumbentArrival;
 let timer;
 let currentRequest;
+let reviewedScenario;
+const queueButton = byId("queue-recovery");
+byId("recovery-form").addEventListener("submit", async event => {
+  event.preventDefault();
+  if (!reviewedScenario) return;
+  const snapshot = reviewedScenario;
+  const cutoff = byId("confirmation-cutoff").value;
+  const stillCurrent = () => snapshot === reviewedScenario && byId("confirmation-cutoff").value === cutoff;
+  queueButton.disabled = true;
+  const key = byId("recovery-key");
+  try {
+    const reply = await request("api/v1/incidents/" + incidentId + "/recovery-reply", {
+      ...snapshot, confirmation_cutoff: cutoff + ":00+05:30",
+    }, {headers: {"X-API-Key": key.value}});
+    if (stillCurrent()) byId("recovery-status").textContent = reply.status === "approved"
+      ? "This reply was already approved." : "Full sample reply ready to review in Approvals.";
+    key.value = "";
+  } catch (error) {
+    if (stillCurrent()) byId("recovery-status").textContent = error.message;
+  } finally {
+    queueButton.disabled = !reviewedScenario;
+  }
+});
+byId("confirmation-cutoff").addEventListener("input", () => { byId("recovery-status").textContent = ""; });
 
 function message(text, error = false) {
   statusLine.textContent = text;
@@ -229,13 +253,25 @@ async function calculate() {
   };
   try {
     const analysis = await request(`api/v1/incidents/${incidentId}/what-if`, payload, {signal: controller.signal});
-    if (!controller.signal.aborted) renderResult(analysis);
+    if (!controller.signal.aborted) {
+      renderResult(analysis);
+      const row = analysis.robust_recommendation.scenario_coverage[0];
+      byId("recovery-minimum").textContent = "Minimum needed from the original supplier: "
+        + row.minimum_original_supplier_units + " units by " + fixture.deadline
+        + ". Eligible on-time backup capacity: " + row.eligible_backup_capacity + " units (subject to confirmation).";
+      byId("confirmation-cutoff").max = fixture.deadline + "T23:59";
+      reviewedScenario = {comparison: payload, result_hash: analysis.result_hash};
+      queueButton.disabled = false;
+    }
   } catch (error) {
     if (!controller.signal.aborted) message(error.message, true);
   }
 }
 
 function scheduleCalculation() {
+  reviewedScenario = null;
+  queueButton.disabled = true;
+  byId("recovery-status").textContent = "";
   clearTimeout(timer);
   currentRequest?.abort();
   updateArrivals();

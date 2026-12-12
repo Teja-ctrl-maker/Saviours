@@ -1,6 +1,14 @@
 """Expose the shared sourcing dashboard and its synthetic API through V3."""
 
 import os
+from datetime import datetime, timedelta, timezone
+from hashlib import sha256
+import json
+
+from pydantic import AwareDatetime, BaseModel, Field
+from backend.app.email_approvals import require_approval_key
+from backend.app.sample_replies import queue_recovery_reply
+from backend.sourcing_demo.backend.what_if import WhatIfRequest
 from html import escape
 from typing import Literal
 from uuid import UUID
@@ -104,5 +112,57 @@ async def compare_scenarios(incident_id: UUID, request: Request):
             raise HTTPException(413, "The what-if scenario is too large.")
         body.extend(chunk)
     async with backend_client(request) as client:
-        return relay(await fetch(client, "POST", f"/api/v1/incidents/{incident_id}/what-if",
-                                 content=bytes(body), headers={"Content-Type": "application/json"}))
+        response = await fetch(client, "POST", f"/api/v1/incidents/{incident_id}/what-if",
+                               content=bytes(body), headers={"Content-Type": "application/json"})
+    if not response.is_success:
+        return relay(response)
+    result = response.json()
+    return {**result, "result_hash": result_hash(result)}
+
+
+def result_hash(result):
+    return sha256(json.dumps(result, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+
+
+class RecoveryRequest(BaseModel):
+    comparison: WhatIfRequest
+    confirmation_cutoff: AwareDatetime
+    result_hash: str = Field(pattern=r"^[0-9a-f]{64}$")
+
+
+@router.post("/api/v1/incidents/{incident_id}/recovery-reply")
+async def recovery_reply(incident_id: UUID, payload: RecoveryRequest, request: Request):
+    require_approval_key(request.headers.get("X-API-Key"))
+    if len(payload.comparison.scenarios) != 1:
+        raise HTTPException(422, "Choose one scenario to queue a reply.")
+    async with backend_client(request) as client:
+        response = await fetch(client, "POST", f"/api/v1/incidents/{incident_id}/what-if",
+                               json=payload.comparison.model_dump(mode="json"))
+    if not response.is_success:
+        return relay(response)
+    result = response.json()
+    if result_hash(result) != payload.result_hash:
+        raise HTTPException(409, "Recalculate the scenario before preparing a reply.")
+    report = result["scenarios"][0]["report"]
+    coverage = result["robust_recommendation"]["scenario_coverage"][0]
+    deadline = report["recommended_plan"]["deadline"]
+    cutoff = payload.confirmation_cutoff.astimezone(timezone(timedelta(hours=5, minutes=30)))
+    if cutoff <= datetime.now(cutoff.tzinfo) or cutoff.date().isoformat() > deadline:
+        raise HTTPException(422, "Set a future confirmation cutoff on or before the delivery date (IST).")
+    cutoff_label = cutoff.strftime("%d %b %Y at %H:%M:%S IST")
+    quantity = coverage["minimum_original_supplier_units"]
+    orders = ", ".join(row["po_id"] for row in report["penalty_by_po"])
+    ask = (f"Could you confirm by {cutoff_label} whether you can deliver at least {quantity} units "
+           f"to the plant by {deadline}? If you can supply fewer, please tell us how many and when they can arrive."
+           if quantity else f"Our current recovery plan requires 0 expedited units from you by {deadline}. "
+           f"Please confirm your revised delivery schedule by {cutoff_label} so we can coordinate the original order.")
+    scenario_name = payload.comparison.scenarios[0].name
+    summary = (f"{scenario_name}. Minimum required from the original supplier: {quantity} units "
+               f"by {deadline}. Confirmation cutoff: {cutoff_label}.")
+    plan = {"provider": "sample", "subject": f"{orders} · {quantity} units · confirm by {cutoff_label}",
+            "body": f"Hello,\n\nThank you for updating us on {orders}. {ask}\n\nProcurement team",
+            "recovery": {"summary": summary, "incident_id": str(incident_id), "purchase_orders": orders, "cutoff": cutoff.isoformat(),
+                         "delivery_deadline": deadline, "minimum_original_supplier_units": quantity,
+                         "coverage": coverage, "comparison": payload.comparison.model_dump(mode="json"),
+                         "result_hash": payload.result_hash}}
+    return queue_recovery_reply(plan)

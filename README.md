@@ -203,3 +203,5 @@ Dockerfile                   Railway build and startup
 ```
 
 See [PROJECT_STRUCTURE.md](docs/PROJECT_STRUCTURE.md) for the module map and local database locations.
+
+The What-if result shows the minimum on-time units needed from the original supplier after warehouse stock and the best eligible capacity from up to two distinct backup suppliers. Enter a confirmation cutoff in India Standard Time and your website approval key to queue a fictional supplier reply. Open Approvals to review the full message. Each distinct reply is saved independently. Repeating the same submission opens the existing draft. Approval records your review without sending email.
