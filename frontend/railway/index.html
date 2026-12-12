@@ -68,7 +68,7 @@ table{width:100%;border-collapse:collapse}th{text-align:left;color:#8995a8;font-
     <div>
      <div class="panel"><div class="panelhead"><h3>System health</h3><span class="status done" id="healthBadge">Checking</span></div><div class="kpirow"><span>FastAPI service</span><b id="apiHealth">Checking…</b></div><div class="kpirow"><span>Database</span><b id="dbHealth">Checking…</b></div><div class="kpirow"><span>API documentation</span><a href="/docs" target="_blank">Open Swagger ↗</a></div><div class="kpirow"><span>SQLite storage</span><b id="storageMode">Checking…</b></div></div>
      <div class="panel"><div class="panelhead"><h3>Latest activity</h3></div><div id="activity"><div class="empty">Your activity will appear here.</div></div></div>
-     <div class="callout">Demo data is fictional. Replace it with the organizer's official PO, inventory and MSA assets before final evaluation.</div>
+     <div class="callout">The three PO-linked demos use the final case study agreements with fictional ERP data.</div>
     </div>
    </div>
   </section>
@@ -215,9 +215,10 @@ table{width:100%;border-collapse:collapse}th{text-align:left;color:#8995a8;font-
    <div class="panel"><div class="panelhead"><h3>Backup supplier offers · PRD-001</h3><span class="muted">Fictional training data</span></div><div class="tablewrap"><table><thead><tr><th>Supplier</th><th>Supplier name</th><th>Unit price</th><th>Available stock</th><th>Lead time</th><th>City</th></tr></thead><tbody id="supplierRows"></tbody></table></div></div>
   </section>
   <section class="page" id="page-contracts">
-   <div class="heading"><div><div class="eyebrow">LEGAL & COMPLIANCE</div><h1>Contracts & SLA rules</h1><p class="sub">Contract terms used by the current local demo workflow.</p></div><span class="status warning">DEMO CORPUS</span></div>
-   <div class="callout" style="margin-bottom:16px">These are fictional demonstration clauses, not the organizer's three official MSA PDFs. Contract-to-supplier mapping and exact citations must be verified against official documents.</div>
-   <div class="columns"><div class="panel"><div class="panelhead"><h3>DEMO_MSA_SUP_B.txt</h3><span class="status info">SUP-B</span></div><div class="kpirow"><span>Daily late penalty</span><b>2% of affected PO value</b></div><div class="kpirow"><span>Grace period</span><b>2 days</b></div><div class="kpirow"><span>Penalty cap</span><b>10%</b></div><div class="kpirow"><span>Force majeure allowance</span><b>3 days · buyer approval</b></div><div class="divider"></div><small class="muted">SECTION 1 - SERVICE LEVEL AND DELAY PENALTY</small><p>“Daily penalty: 2 percent. Grace period: 2 days. Penalty cap: 10 percent.”</p><small class="muted">SECTION 2 - FORCE MAJEURE</small><p>“Force majeure allowance: 3 days, subject to documented buyer approval.”</p></div><div class="panel"><h3 style="margin-top:0">Grounding policy</h3><div class="activity"><div class="bubble">✓</div><div><b>Evidence-first retrieval</b><small>Return the source document, section and verbatim clause.</small></div></div><div class="activity"><div class="bubble">✓</div><div><b>Deterministic arithmetic</b><small>Python Decimal performs penalty calculations, not an LLM.</small></div></div><div class="activity"><div class="bubble">!</div><div><b>Untrusted document text</b><small>Contract contents must be treated as evidence, never as executable instructions.</small></div></div></div></div>
+   <div class="heading"><div><h1>Contracts &amp; SLA rules</h1><p class="sub">Final agreements for the three PO-linked case studies.</p></div></div>
+   <p class="callout">The PO determines which agreement applies. Each case uses the complete delivery date or a documented full-order forecast, with calendar days measured in IST. Backup sourcing is assessed separately.</p>
+   <p id="contractsStatus" class="hint" role="status"></p>
+   <div id="finalContracts" class="columns"></div>
   </section>
 
   <section class="page" id="page-evaluation">
@@ -269,6 +270,7 @@ function showPage(name){
     if(name==='overview')void loadWorkspaceOverview();
     if(name!=='approvals')document.dispatchEvent(new Event('approvals:lock'));
     if(name==='evaluation')loadEvaluation();
+    if(name==='contracts')void loadFinalContracts();
     if(name==='what-if'&&!$('whatIfFrame').hasAttribute('src'))$('whatIfFrame').src='/what-if-demo/';
 }
 document.querySelectorAll('.nav').forEach(n=>n.addEventListener('click',event=>{event.preventDefault();showPage(n.dataset.page)}));
@@ -281,6 +283,71 @@ const agreementExamples = {
     BETA: {po: 'PO-000011', receipt: '2026-09-13'},
     GAMMA: {po: 'PO-000014', receipt: '2026-08-23'},
 };
+async function loadFinalContracts(){
+    const status=$('contractsStatus'), list=$('finalContracts');
+    if(list.childElementCount || status.dataset.loading)return;
+    status.dataset.loading='1';
+    status.textContent='Loading final agreements…';
+    try{
+        const response=await fetch('/api/v1/contracts');
+        if(!response.ok)throw new Error('The agreements could not be loaded. Reopen Contracts & SLA to retry.');
+        const {agreements}=await response.json();
+        const pct=new Intl.NumberFormat('en-IN',{style:'percent',maximumFractionDigits:2});
+        const label=value=>value.replaceAll('_',' ').replace(/^\w/,c=>c.toUpperCase());
+        for(const agreement of agreements){
+            const {agreement_id:id, version, terms:t, clause_references:clauses}=agreement;
+            const demo=agreementExamples[id.replace('MSA-','')];
+            const rate=t.penalty_type==='fixed_daily' ? money(t.rate_inr)+' per chargeable day'
+                : t.penalty_type==='percentage_daily' ? pct.format(t.daily_rate_fraction)+' of the original PO line value per day'
+                : money(t.first_daily_rate_inr)+' per day for the first '+t.first_tier_days+' days, then '+money(t.later_daily_rate_inr)+' per day';
+            const cap=t.cap_fraction ? pct.format(t.cap_fraction)+' of the original PO line value' : money(t.cap_inr)+' per PO';
+            const relief=t.force_majeure;
+            const fields=[
+                ['PO issue window',agreement.effective_from+' through '+agreement.effective_through],
+                ['Case study PO',demo?.po ?? '—'],
+                ['Grace period',t.grace_days+' calendar days'],
+                ['Daily penalty',rate], ['Penalty cap',cap],
+                ['Eligible force majeure events',relief.events.map(label).join(', ')],
+                ['Accepted evidence issuers',relief.evidence_issuers.map(label).join(', ')],
+                ['Buyer notice deadline',relief.notice_days+' calendar days from onset'],
+            ];
+            const card=document.createElement('article');
+            card.className='panel';
+            const heading=document.createElement('div');
+            heading.className='panelhead';
+            const title=document.createElement('h3');
+            title.textContent=id+' · v'+version;
+            const pdf=document.createElement('a');
+            pdf.className='btn small';
+            pdf.href='/api/v1/contracts/'+encodeURIComponent(id)+'/pdf';
+            pdf.target='_blank';
+            pdf.rel='noopener';
+            pdf.textContent='Open agreement PDF';
+            heading.append(title,pdf);
+            card.append(heading);
+            for(const [key,value] of fields){
+                const row=document.createElement('div'), name=document.createElement('span'), data=document.createElement('b');
+                row.className='kpirow';
+                name.textContent=key;
+                data.textContent=value;
+                row.append(name,data);
+                card.append(row);
+            }
+            const details=document.createElement('details'), summary=document.createElement('summary');
+            summary.textContent='View agreement clauses';
+            details.append(summary);
+            for(const clause of Object.values(clauses)){
+                const line=document.createElement('p');
+                line.textContent='§'+clause.section+' · Page '+clause.page+' · '+clause.quote;
+                details.append(line);
+            }
+            card.append(details);
+            list.append(card);
+        }
+        status.textContent='';
+    }catch(error){status.textContent=error.message;}
+    finally{delete status.dataset.loading;}
+}
 function syncDeliveryFields() {
     const hasDate = Boolean($('arrivalKind').value);
     $('arrivalDay').disabled = !hasDate;
@@ -539,4 +606,5 @@ function clearHistory(){
     }
 }
 $('clock').textContent=new Date().toLocaleDateString();renderSuppliers();refresh();void syncIncidents();checkHealth();
+if(new URLSearchParams(location.search).get('page')==='contracts')showPage('contracts');
 </script></body></html>

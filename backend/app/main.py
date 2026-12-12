@@ -66,6 +66,31 @@ def incident_tracking_script():
 @app.get("/assets/approvals.js", include_in_schema=False)
 def approval_script():
     return FileResponse(STATIC / "approvals.js", media_type="text/javascript")
+FINAL_AGREEMENTS = PROJECT_ROOT / "database" / "fixtures" / "erp_agreements"
+
+
+def final_agreements():
+    return json.loads((FINAL_AGREEMENTS / "agreement_register.json").read_text(encoding="utf-8"))["agreements"]
+
+
+@app.get("/api/v1/contracts")
+def list_final_contracts():
+    return {"agreements": [
+        {field: agreement[field] for field in
+         ("agreement_id", "version", "effective_from", "effective_through", "terms", "clause_references")}
+        for agreement in final_agreements().values()
+    ]}
+
+
+@app.get("/api/v1/contracts/{agreement_id}/pdf")
+def final_contract_pdf(agreement_id: str):
+    agreement = final_agreements().get(agreement_id)
+    if agreement is None:
+        raise HTTPException(404, "Final agreement not found.")
+    path = FINAL_AGREEMENTS / agreement["agreement_pdf"]
+    return FileResponse(path, media_type="application/pdf", filename=path.name, content_disposition_type="inline")
+
+
 @app.get("/health")
 def health():
     try:
