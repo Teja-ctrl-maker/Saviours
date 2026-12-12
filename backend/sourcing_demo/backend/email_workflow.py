@@ -40,6 +40,7 @@ class EmailWorkflowStart(IntakeModel):
 
 class EmailReviewEvidence(IntakeModel):
     as_of_ist: date
+    arrival: ReportedArrival | None = None
     complete_quantity_confirmed: bool = False
     claim: ReliefClaim | None = None
     outstanding_units: Units | None = None
@@ -209,7 +210,12 @@ class EmailWorkflow:
         units = request.outstanding_units
         deadline = date.fromisoformat(order["delivery_deadline"])
         variance = (request.arrival.day - deadline).days if request.arrival else None
-        disruption = dict(state["disruption"], late_against_erp_deadline=variance > 0 if variance is not None else None)
+        disruption = {
+            "arrival_kind": request.arrival.kind if request.arrival else "UNCONFIRMED",
+            "reported_date": request.arrival.day.isoformat() if request.arrival else None,
+            "arrival_evidence_ref": request.arrival.evidence_ref if request.arrival else None,
+            "late_against_erp_deadline": variance > 0 if variance is not None else None,
+        }
         return {"context": context, "disruption": disruption, "mrp": {
             "required_order_units": order["quantity"], "material_id": order["material_id"],
             "plant_id": order["plant_id"], "required_by": deadline.isoformat(),
@@ -288,7 +294,10 @@ class EmailWorkflow:
             decision = review.model_dump(mode="json")
             if review.evidence:
                 state = snapshot.values
-                updated = EmailRiskRequest.model_validate(dict(state["risk_request"], **decision["evidence"]))
+                evidence = decision["evidence"]
+                if evidence["arrival"] is None:
+                    evidence.pop("arrival")
+                updated = EmailRiskRequest.model_validate(dict(state["risk_request"], **evidence))
                 if updated == _risk_request(state):
                     raise InconsistentEvidence("Enter new verified evidence before reassessing.")
                 validate_email_evidence(updated, state["context"]["purchase_order"])

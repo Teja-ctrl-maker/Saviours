@@ -123,11 +123,16 @@
         }
     }
 
+    const arrivalFields = ["emailReviewArrivalDay", "emailReviewArrivalKind", "emailReviewArrivalRef"];
+
     function toggleEvidence() {
         const reassess = actionField.value === "REASSESS";
         const claim = reassess && byId("emailReviewClaim").value === "CLAIMED";
         byId("emailReviewEvidence").hidden = !reassess;
         byId("emailReviewDate").required = reassess;
+        const enteringArrival = reassess && (arrivalFields.some(id => byId(id).value.trim())
+            || byId("emailReviewComplete").checked);
+        for (const id of arrivalFields) byId(id).required = Boolean(enteringArrival);
         byId("emailClaimFields").hidden = !claim;
         for (const id of ["emailClaimEvent", "emailClaimIssuer", "emailClaimOnset",
             "emailClaimReceived", "emailClaimReference", "emailClaimDays"]) byId(id).required = claim;
@@ -145,8 +150,14 @@
             };
         }
         const quantity = byId("emailReviewUnits");
+        const day = byId("emailReviewArrivalDay").value;
+        const arrival = day ? {
+            day, kind: byId("emailReviewArrivalKind").value,
+            evidence_ref: byId("emailReviewArrivalRef").value.trim(),
+        } : null;
         return {
             as_of_ist: byId("emailReviewDate").value,
+            arrival,
             complete_quantity_confirmed: byId("emailReviewComplete").checked,
             outstanding_units: quantity.value === "" ? null : quantity.valueAsNumber, claim,
         };
@@ -219,10 +230,13 @@
             if (!workflow.review_reasons.includes("INCOMPLETE_FINANCIAL_EVIDENCE")) {
                 actions.unshift(["APPROVE", "Approve assessment and prepare reply"]);
             }
-            if (assessment?.arrival) actions.push(["REASSESS", "Add verified evidence and recalculate"]);
+            actions.push(["REASSESS", "Add verified evidence and recalculate"]);
             decisionForm.reset();
             actionField.replaceChildren(...actions.map(([value, label]) => new Option(label, value)));
             byId("emailReviewDate").value = assessment?.as_of_ist ?? "";
+            byId("emailReviewArrivalDay").value = assessment?.arrival?.day ?? "";
+            byId("emailReviewArrivalKind").value = assessment?.arrival?.kind ?? "";
+            byId("emailReviewArrivalRef").value = assessment?.arrival?.evidence_ref ?? "";
             byId("emailReviewUnits").max = order?.quantity ?? "";
             toggleEvidence();
         }
@@ -355,6 +369,7 @@
 
     actionField.addEventListener("change", toggleEvidence);
     byId("emailReviewClaim").addEventListener("change", toggleEvidence);
+    for (const id of [...arrivalFields, "emailReviewComplete"]) byId(id).addEventListener("input", toggleEvidence);
     decisionForm.addEventListener("submit", (event) => {
         event.preventDefault();
         const action = actionField.value;

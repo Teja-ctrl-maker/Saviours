@@ -156,6 +156,9 @@ table{width:100%;border-collapse:collapse}th{text-align:left;color:#8995a8;font-
        <legend>Verified order evidence</legend>
        <div class="formgrid">
         <div class="field"><label for="emailReviewDate">Assessment date (IST)</label><input id="emailReviewDate" type="date"></div>
+        <div class="field"><label for="emailReviewArrivalDay">Verified delivery date</label><input id="emailReviewArrivalDay" type="date"></div>
+        <div class="field"><label for="emailReviewArrivalKind">Delivery date basis</label><select id="emailReviewArrivalKind"><option value="">Choose evidence type</option><option value="REPORTED_RECEIPT">Reported receipt</option><option value="ESTIMATED_ARRIVAL">Estimated arrival</option></select></div>
+        <div class="field full"><label for="emailReviewArrivalRef">Delivery evidence reference</label><input id="emailReviewArrivalRef" maxlength="512" placeholder="For example, signed proof of delivery or carrier confirmation"></div>
         <div class="field"><label for="emailReviewUnits">Outstanding units</label><input id="emailReviewUnits" type="number" min="0" step="1"></div>
         <label><input id="emailReviewComplete" type="checkbox"> The cited date covers the full quantity</label>
         <div class="field"><label for="emailReviewClaim">Force majeure</label><select id="emailReviewClaim"><option value="">Unverified</option><option value="NO_CLAIM">Confirmed no claim</option><option value="CLAIMED">Documented claim</option></select></div>
@@ -253,7 +256,7 @@ table{width:100%;border-collapse:collapse}th{text-align:left;color:#8995a8;font-
  </div>
 </main></div><div class="toast" id="toast"></div>
 <script src="/assets/incidents.js?v=workspace-overview"></script>
-<script src="/assets/approvals.js?v=queue-status" defer></script>
+<script src="/assets/approvals.js?v=verified-delivery" defer></script>
 <script>
 const $=id=>document.getElementById(id);
 function toast(t){$('toast').textContent=t;$('toast').classList.add('show');setTimeout(()=>$('toast').classList.remove('show'),2800)}

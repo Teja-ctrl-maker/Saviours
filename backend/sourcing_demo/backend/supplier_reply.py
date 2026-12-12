@@ -112,7 +112,7 @@ def _requested_topics(excerpt: str) -> list[str]:
     return list(topics)
 
 
-def _delivery_answer(request: "EmailRiskRequest") -> str:
+def _delivery_answer(request: "EmailRiskRequest", *, supplier_reported: bool) -> str:
     arrival = request.arrival
     if not arrival:
         return "I don’t have a verified delivery date for this order yet."
@@ -120,10 +120,12 @@ def _delivery_answer(request: "EmailRiskRequest") -> str:
     if arrival.kind == "REPORTED_RECEIPT":
         if request.complete_quantity_confirmed:
             return f"The complete order was received on {day}."
-        return f"Your update reports receipt on {day}. I can’t yet confirm that it covered the full order."
+        receipt = "Your update reports receipt" if supplier_reported else "The latest record shows receipt"
+        return f"{receipt} on {day}. I can’t yet confirm that it covered the full order."
     if request.complete_quantity_confirmed:
         return f"The current estimate for the full order is {day}."
-    return f"The latest estimate you shared is {day}. I can’t yet confirm that it covers the full order."
+    estimate = "The latest estimate you shared" if supplier_reported else "The latest verified estimate"
+    return f"{estimate} is {day}. I can’t yet confirm that it covers the full order."
 
 
 def _quantity_answer(order: dict, request: "EmailRiskRequest") -> str:
@@ -143,7 +145,8 @@ def draft_supplier_reply(order: dict, request: "EmailRiskRequest", source: dict,
     deadline = _display_date(date.fromisoformat(order["delivery_deadline"]))
     arrival = request.arrival
     receipt = bool(arrival and arrival.kind == "REPORTED_RECEIPT")
-    delivery_line = _delivery_answer(request)
+    supplier_reported = bool(arrival and arrival.evidence_ref == source.get("ref", arrival.evidence_ref))
+    delivery_line = _delivery_answer(request, supplier_reported=supplier_reported)
     excerpt = source.get("excerpt", "")
     current_notice = " ".join(line for line in excerpt.lower().splitlines() if not line.lstrip().startswith(">"))
     topics = _requested_topics(excerpt)
@@ -154,7 +157,7 @@ def draft_supplier_reply(order: dict, request: "EmailRiskRequest", source: dict,
     if len(matching_causes) == 1:
         _, forecast_update, receipt_update, forecast_question, receipt_question = matching_causes[0]
         case_follow_up = receipt_question if receipt else forecast_question
-        if arrival and not request.complete_quantity_confirmed:
+        if supplier_reported and not request.complete_quantity_confirmed:
             update = receipt_update if receipt else forecast_update
             delivery_line_for_update = update.format(day=_display_date(arrival.day))
 

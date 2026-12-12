@@ -240,6 +240,9 @@ def validate_email_evidence(request: EmailRiskRequest, order: dict) -> None:
         raise InconsistentEvidence("The forecast is past the analysis date. Obtain a current ETA or confirm receipt.")
     if request.outstanding_units is not None and request.outstanding_units > order["quantity"]:
         raise InconsistentEvidence("Outstanding quantity exceeds the ERP ordered quantity.")
+    if (arrival and arrival.kind == "REPORTED_RECEIPT" and request.complete_quantity_confirmed
+            and request.outstanding_units not in (None, 0)):
+        raise InconsistentEvidence("A confirmed complete receipt cannot have outstanding units.")
     if not arrival and request.complete_quantity_confirmed:
         raise InconsistentEvidence("Complete delivery confirmation requires an arrival date.")
 
