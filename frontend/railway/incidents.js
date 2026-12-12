@@ -88,6 +88,7 @@ function addReport(report, notice) {
     rememberTrackedIncidents();
     refresh();
     void syncIncidents();
+    void loadWorkspaceOverview();
 }
 
 async function trackIncident(event) {
@@ -124,3 +125,48 @@ window.addEventListener("storage", event => {
     trackedIncidents = readTrackedIncidents();
     void syncIncidents();
 });
+
+let workspaceOverview = null;
+let overviewKey = "";
+let overviewGeneration = 0;
+
+async function loadWorkspaceOverview(event) {
+    event?.preventDefault();
+    const input = document.getElementById("overviewKey");
+    const key = event ? input.value : overviewKey;
+    if (!key) return;
+    input.value = "";
+    const generation = ++overviewGeneration;
+    const message = document.getElementById("workspaceOverviewStatus");
+    message.textContent = "Loading workspace incidents…";
+    try {
+        const response = await fetch("/api/v1/overview", {headers: {"X-API-Key": key}, cache: "no-store"});
+        if (generation !== overviewGeneration) return;
+        if (response.status === 401) {
+            lockWorkspaceOverview();
+            message.textContent = "Approval key was rejected.";
+            return;
+        }
+        if (!response.ok) throw new Error("Workspace overview is unavailable.");
+        const snapshot = await response.json();
+        if (generation !== overviewGeneration) return;
+        overviewKey = key;
+        workspaceOverview = snapshot;
+        document.getElementById("lockOverview").hidden = false;
+        message.textContent = "Showing saved workspace incidents.";
+        refresh();
+    } catch (error) {
+        if (generation === overviewGeneration) {
+            message.textContent = error.message + (workspaceOverview ? " Showing the last loaded workspace values." : "");
+        }
+    }
+}
+
+function lockWorkspaceOverview() {
+    ++overviewGeneration;
+    overviewKey = "";
+    workspaceOverview = null;
+    document.getElementById("lockOverview").hidden = true;
+    document.getElementById("workspaceOverviewStatus").textContent = "Showing incidents tracked in this browser.";
+    refresh();
+}

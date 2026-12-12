@@ -1,5 +1,7 @@
 import sqlite3, json
 from contextlib import closing
+from datetime import date, datetime, timedelta, timezone
+from decimal import Decimal
 from pathlib import Path
 from fastapi import HTTPException
 from backend import PROJECT_ROOT
@@ -69,6 +71,47 @@ def _submission(connection, key, submitted, linked):
     if json.loads(row["request"]) != submitted:
         raise HTTPException(409, "This submission key already belongs to different disruption evidence.")
     return json.loads(row["report"])
+
+
+def workspace_overview():
+    today = datetime.now(timezone(timedelta(hours=5, minutes=30))).date()
+    daily = {(today - timedelta(days=offset)).isoformat(): 0 for offset in range(6, -1, -1)}
+    counts = {"total": 0, "pending": 0, "completed": 0, "unknown_exposure": 0}
+    exposure = Decimal("0.00")
+    has_lower_bound = False
+    recent = []
+    undated = 0
+    uri = Path(DATABASE_PATH).resolve().as_uri() + "?mode=ro"
+    with closing(sqlite3.connect(uri, uri=True, timeout=3)) as connection:
+        connection.row_factory = sqlite3.Row
+        for row in connection.execute("SELECT id, status, request, report FROM incidents ORDER BY rowid DESC"):
+            report = json.loads(row["report"])
+            request = json.loads(row["request"])
+            financials = report.get("financial_breakdown") or {}
+            assessed_on = request.get("as_of_ist") or request.get("source_date")
+            try:
+                assessed_on = date.fromisoformat(assessed_on).isoformat()
+            except (TypeError, ValueError):
+                assessed_on = None
+                undated += 1
+            if assessed_on in daily:
+                daily[assessed_on] += 1
+            counts["total"] += 1
+            counts["pending"] += row["status"] == "PAUSED_HITL_REQUIRED"
+            counts["completed"] += row["status"] == "COMPLETED"
+            amount = financials.get("total_exposure")
+            if amount is None:
+                counts["unknown_exposure"] += 1
+            else:
+                exposure += Decimal(amount)
+                has_lower_bound |= bool(financials.get("exposure_is_lower_bound"))
+            if len(recent) < 5:
+                recent.append({"incident_id": row["id"][:8], "status": row["status"], "assessment_day": assessed_on,
+                               "report": {"affected_pos": report.get("affected_pos", []),
+                                          "financial_breakdown": {"total_exposure": amount,
+                                                                  "exposure_is_lower_bound": bool(financials.get("exposure_is_lower_bound"))}}})
+    return {**counts, "exposure": str(exposure), "has_lower_bound": has_lower_bound,
+            "recent": recent, "daily": daily, "undated": undated}
 
 
 def find_submission(key, submitted, *, linked=False):

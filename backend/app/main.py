@@ -9,7 +9,7 @@ from pathlib import Path
 
 from backend import PROJECT_ROOT
 from secrets import token_urlsafe
-from backend.app.db import approve_linked_disruption,check_ready,init_db,get,get_reports,find_submission
+from backend.app.db import approve_linked_disruption,check_ready,init_db,get,get_reports,find_submission,workspace_overview
 from backend.app.schemas import IncidentIn,ApprovalIn,IncidentLookup
 from backend.app.config import APPROVAL_API_KEY, DATABASE_PATH, database_storage
 from backend.app.email_approvals import require_approval_key, router as email_approval_router
@@ -74,6 +74,16 @@ def health():
         raise HTTPException(503, "Incident database unavailable.") from error
     return {"status":"ok","service":"SupplyGuard","version":app.version,"database":"ready",
             "storage":database_storage()}
+@app.get("/api/v1/overview")
+def overview(response: Response, x_api_key: str | None = Header(None)):
+    require_approval_key(x_api_key)
+    response.headers["Cache-Control"] = "no-store"
+    try:
+        return workspace_overview()
+    except sqlite3.Error as error:
+        raise HTTPException(503, "Workspace incident database unavailable.") from error
+
+
 @app.post("/api/v1/incidents/ingest")
 def ingest(payload:IncidentIn,idempotency_key:str=Header(...,alias="Idempotency-Key")):
     saved = find_submission(idempotency_key, payload.model_dump())

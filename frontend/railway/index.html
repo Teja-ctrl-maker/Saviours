@@ -48,20 +48,26 @@ table{width:100%;border-collapse:collapse}th{text-align:left;color:#8995a8;font-
   <section class="page active" id="page-overview">
    <div class="heading"><div><div class="eyebrow">SUPPLY CHAIN INTELLIGENCE</div><h1>Good morning. Here's your control tower.</h1><p class="sub">Monitor disruption exposure, supplier resilience and mitigation activity.</p></div><button class="btn primary" onclick="showPage('new')">＋ Create incident</button></div>
    <div class="cards">
-    <div class="card metric"><div class="metric-top">Saved incidents <span class="metric-icon">◉</span></div><strong id="mTotal">0</strong><small>Database records tracked in this browser</small></div>
+    <div class="card metric"><div class="metric-top">Saved incidents <span class="metric-icon">◉</span></div><strong id="mTotal">0</strong><small><span id="overviewScope">Tracked in this browser</span></small></div>
     <div class="card metric"><div class="metric-top">Awaiting approval <span class="metric-icon">◷</span></div><strong id="mPaused">0</strong><small class="warning">Human review required</small></div>
     <div class="card metric"><div class="metric-top">Completed <span class="metric-icon">✓</span></div><strong id="mDone">0</strong><small class="positive">Mitigation reports finalized</small></div>
-    <div class="card metric"><div class="metric-top">Potential exposure <span class="metric-icon">₹</span></div><strong id="mExposure">₹0</strong><small>Sum of reported incident exposure</small></div>
+    <div class="card metric"><div class="metric-top">Potential exposure <span class="metric-icon">₹</span></div><strong id="mExposure">₹0</strong><small><span id="overviewExposureNote">Reported exposure</span></small></div>
    </div>
+   <form class="panel field" onsubmit="loadWorkspaceOverview(event)">
+    <label for="overviewKey">Workspace overview</label>
+    <input id="overviewKey" type="password" placeholder="Approval key" autocomplete="off">
+    <div><button class="btn small" type="submit">Load workspace totals</button> <button type="button" class="btn small" id="lockOverview" hidden onclick="lockWorkspaceOverview()">Lock workspace view</button></div>
+    <span class="hint" id="workspaceOverviewStatus" role="status">Showing incidents tracked in this browser. Enter your approval key to load all saved reports.</span>
+   </form>
    <p id="overviewSyncStatus" class="callout" role="status" hidden></p>
    <div class="columns">
     <div>
-     <div class="panel"><div class="panelhead"><h3>Incident activity</h3><span class="status info">LAST 7 DAYS</span></div><div class="chart" id="chart"></div><div class="legend">Reports first tracked in this browser</div></div>
-     <div class="panel"><div class="panelhead"><h3>Recent incidents</h3><button class="btn small" onclick="showPage('incidents')">View all →</button></div><div class="tablewrap"><table><thead><tr><th>Incident</th><th>Affected purchase orders</th><th>Status</th><th>Exposure</th></tr></thead><tbody id="recentRows"><tr><td colspan="4" class="empty">No incidents yet. Create your first disruption.</td></tr></tbody></table></div></div>
+     <div class="panel"><div class="panelhead"><h3>Incident activity</h3><span class="status info">LAST 7 DAYS</span></div><div class="chart" id="chart"></div><div class="legend"><span id="overviewChartScope">Reports first tracked in this browser</span></div></div>
+     <div class="panel"><div class="panelhead"><h3>Recent incidents</h3><button class="btn small" onclick="showPage('incidents')">Tracked register →</button></div><div class="tablewrap"><table><thead><tr><th>Incident</th><th>Affected purchase orders</th><th>Status</th><th>Exposure</th></tr></thead><tbody id="recentRows"><tr><td colspan="4" class="empty">No incidents in this view.</td></tr></tbody></table></div></div>
     </div>
     <div>
      <div class="panel"><div class="panelhead"><h3>System health</h3><span class="status done" id="healthBadge">Checking</span></div><div class="kpirow"><span>FastAPI service</span><b id="apiHealth">Checking…</b></div><div class="kpirow"><span>Database</span><b id="dbHealth">Checking…</b></div><div class="kpirow"><span>API documentation</span><a href="/docs" target="_blank">Open Swagger ↗</a></div><div class="kpirow"><span>SQLite storage</span><b id="storageMode">Checking…</b></div></div>
-     <div class="panel"><div class="panelhead"><h3>Latest activity</h3><span class="muted">This browser</span></div><div id="activity"><div class="empty">Your activity will appear here.</div></div></div>
+     <div class="panel"><div class="panelhead"><h3>Latest activity</h3></div><div id="activity"><div class="empty">Your activity will appear here.</div></div></div>
      <div class="callout">Demo data is fictional. Replace it with the organizer's official PO, inventory and MSA assets before final evaluation.</div>
     </div>
    </div>
@@ -246,7 +252,7 @@ table{width:100%;border-collapse:collapse}th{text-align:left;color:#8995a8;font-
   <div class="footer">SUPPLYGUARD · LOCAL HACKATHON PROTOTYPE · Verify all outputs against official source data before use.</div>
  </div>
 </main></div><div class="toast" id="toast"></div>
-<script src="/assets/incidents.js"></script>
+<script src="/assets/incidents.js?v=workspace-overview"></script>
 <script src="/assets/approvals.js?v=queue-status" defer></script>
 <script>
 const $=id=>document.getElementById(id);
@@ -257,6 +263,7 @@ function showPage(name){
     document.querySelectorAll('.nav').forEach(link=>link.classList.toggle('active',link.dataset.page===name));
     $('crumb').textContent=({overview:'Overview',incidents:'Incidents',new:'New disruption',approvals:'Approvals',suppliers:'Suppliers',contracts:'Contracts & SLA',settings:'Settings',evaluation:'Dataset Evaluation','what-if':'What-if'})[name];
     if(['overview','incidents','approvals'].includes(name))void syncIncidents();
+    if(name==='overview')void loadWorkspaceOverview();
     if(name!=='approvals')document.dispatchEvent(new Event('approvals:lock'));
     if(name==='evaluation')loadEvaluation();
     if(name==='what-if'&&!$('whatIfFrame').hasAttribute('src'))$('whatIfFrame').src='/what-if-demo/';
@@ -352,8 +359,30 @@ function updateApprovalCount(count = pendingReplyCount){
     $('approvalCount').textContent = count === null && !incidentsPending ? '' : total;
     $('queueBadge').textContent = count === null ? 'Unlock replies' : total + ' pending';
 }
-function refresh(){let paused=incidents.filter(x=>x.status==='PAUSED_HITL_REQUIRED').length,done=incidents.filter(x=>x.status==='COMPLETED').length,exp=incidents.reduce((a,x)=>a+Number(x.report?.financial_breakdown?.total_exposure||0),0);$('mTotal').textContent=incidents.length;$('mPaused').textContent=paused;$('mDone').textContent=done;$('mExposure').textContent=money(exp);updateApprovalCount();renderRecent();renderIncidents();renderApprovals();renderChart();renderActivity()}
-function renderRecent(){let a=incidents.slice(0,5);$('recentRows').innerHTML=a.length?a.map(x=>`<tr><td class="id">${short(x.incident_id)}</td><td>${esc((x.report.affected_pos||[]).join(', ')||'None')}</td><td><span class="status ${statusClass(x.status)}">${x.status}</span></td><td>${money(x.report?.financial_breakdown?.total_exposure)}</td></tr>`).join(''):'<tr><td colspan="4" class="empty">No incidents yet. Create your first disruption.</td></tr>'}
+function refresh(){
+    const snapshot = workspaceOverview;
+    const pending = incidents.filter(x => x.status === "PAUSED_HITL_REQUIRED").length;
+    const completed = incidents.filter(x => x.status === "COMPLETED").length;
+    const amounts = incidents.map(x => x.report?.financial_breakdown?.total_exposure);
+    const unknown = snapshot?.unknown_exposure ?? amounts.filter(amount => amount == null).length;
+    const lower = snapshot?.has_lower_bound ?? incidents.some(x => x.report?.financial_breakdown?.exposure_is_lower_bound);
+    const total = snapshot?.total ?? incidents.length;
+    const exposure = snapshot?.exposure ?? amounts.reduce((sum, amount) => sum + Number(amount ?? 0), 0);
+    $("mTotal").textContent = total;
+    $("mPaused").textContent = snapshot?.pending ?? pending;
+    $("mDone").textContent = snapshot?.completed ?? completed;
+    $("mExposure").textContent = total && unknown === total ? "Undetermined" : (unknown || lower ? "≥ " : "") + money(exposure);
+    $("overviewScope").textContent = snapshot ? "Saved workspace records" : "Tracked in this browser";
+    $("overviewExposureNote").textContent = unknown ? unknown + " without a reported amount" : "Reported exposure";
+    $("overviewChartScope").textContent = snapshot ? "Incidents by assessment or source date (IST)" + (snapshot.undated ? " · " + snapshot.undated + " undated" : "")
+        : "Reports first tracked in this browser";
+    updateApprovalCount(); renderRecent(); renderIncidents(); renderApprovals(); renderChart(); renderActivity();
+}
+function overviewAmount(financials){
+    const amount = financials?.total_exposure;
+    return (amount != null && financials?.exposure_is_lower_bound ? "≥ " : "") + money(amount);
+}
+function renderRecent(){let a=(workspaceOverview?.recent ?? incidents).slice(0,5);$('recentRows').innerHTML=a.length?a.map(x=>`<tr><td class="id">${short(x.incident_id)}</td><td>${esc((x.report.affected_pos||[]).join(', ')||'None')}</td><td><span class="status ${statusClass(x.status)}">${x.status}</span></td><td>${overviewAmount(x.report?.financial_breakdown)}</td></tr>`).join(''):'<tr><td colspan="4" class="empty">No incidents in this view.</td></tr>'}
 function renderIncidents(){if(!$('incidentRows'))return;let q=($('incidentSearch')?.value||'').toLowerCase();let a=incidents.filter(x=>(x.incident_id+' '+x.notice+' '+x.status).toLowerCase().includes(q));$('incidentRows').innerHTML=a.length?a.map(x=>`<tr><td class="id">${short(x.incident_id)}</td><td>${esc((x.notice||'').slice(0,55))}</td><td>${x.report?.affected_pos?.length||0}</td><td><span class="status ${statusClass(x.status)}">${x.status}</span></td><td>${money(x.report?.financial_breakdown?.total_exposure)}</td><td><button class="btn small" onclick="viewIncident('${x.incident_id}')">Details</button></td></tr>`).join(''):'<tr><td colspan="6" class="empty">No matching incidents.</td></tr>'}
 function viewIncident(id) {
     const entry = incidents.find(item => item.incident_id === id);
@@ -377,21 +406,24 @@ function viewIncident(id) {
     $('detailPanel').scrollIntoView({behavior:'smooth'});
 }
 function renderApprovals(){let a=incidents.filter(x=>x.status==='PAUSED_HITL_REQUIRED');$('approvalList').innerHTML=a.length?a.map(x=>`<div class="approval"><h4>Incident ${short(x.incident_id)}</h4><p>${esc((x.notice||'').slice(0,150))}</p><div class="kpirow"><span>Exposure</span><b>${money(x.report.financial_breakdown?.total_exposure)}</b></div><div class="kpirow"><span>Confidence</span><b>${x.report.confidence_score}</b></div><div class="kpirow"><span>Affected POs</span><b>${esc((x.report.affected_pos||[]).join(', '))||'None'}</b></div><div class="approval-controls"><button class="btn primary small" onclick="document.dispatchEvent(new CustomEvent('approvals:incident',{detail:'${x.incident_id}'}))">Review incident</button></div></div>`).join(''):'<div class="empty">No incident decisions pending.</div>'}
-function renderActivity(){let a=incidents.slice(0,4);$('activity').innerHTML=a.length?a.map(x=>`<div class="activity"><div class="bubble">${x.status==='COMPLETED'?'✓':'◷'}</div><div><b>${({COMPLETED:'Incident completed',PAUSED_HITL_REQUIRED:'Approval required',FAILED:'Analysis failed'})[x.status]||'Incident updated'}</b><small>${short(x.incident_id)} · ${x.created?'Tracked '+new Date(x.created).toLocaleString():'Saved record'}</small></div></div>`).join(''):'<div class="empty">Your activity will appear here.</div>'}
+function renderActivity(){let a=(workspaceOverview?.recent ?? incidents).slice(0,4);$('activity').innerHTML=a.length?a.map(x=>`<div class="activity"><div class="bubble">${x.status==='COMPLETED'?'✓':'◷'}</div><div><b>${({COMPLETED:'Incident completed',PAUSED_HITL_REQUIRED:'Approval required',FAILED:'Analysis failed'})[x.status]||'Incident updated'}</b><small>${short(x.incident_id)} · ${x.created?'Tracked '+new Date(x.created).toLocaleString():x.assessment_day?'Dated '+esc(x.assessment_day):'Saved record'}</small></div></div>`).join(''):'<div class="empty">Your activity will appear here.</div>'}
 function renderChart(){
-    const days = Array.from({length:7}, (_,i)=>{
+    const days = workspaceOverview ? Object.entries(workspaceOverview.daily).map(([day, count]) => ({
+        label: new Date(day + "T12:00:00Z").toLocaleDateString(undefined, {weekday:"short", timeZone:"Asia/Kolkata"}),
+        count,
+    })) : Array.from({length:7}, (_,i)=>{
         const date = new Date();
         date.setDate(date.getDate()-6+i);
         return {date,label:date.toLocaleDateString(undefined,{weekday:'short'}),count:0};
     });
-    for(const incident of incidents){
+    for(const incident of workspaceOverview ? [] : incidents){
         if(!incident.created)continue;
         const date=new Date(incident.created);
         const day=days.find(item=>item.date.toDateString()===date.toDateString());
         if(day)day.count++;
     }
     const max=Math.max(1,...days.map(day=>day.count));
-    $('chart').innerHTML=days.map(day=>`<div class="barwrap" title="${day.count} tracked"><div class="bar" style="height:${day.count/max*90}%"></div><span>${day.label}</span></div>`).join('');
+    $('chart').innerHTML=days.map(day=>`<div class="barwrap" title="${day.count} incidents"><div class="bar" style="height:${day.count/max*90}%"></div><span>${day.label}</span></div>`).join('');
 }
 
 let evalOffset=0, evalTotal=0, evalSummaryLoaded=false;
