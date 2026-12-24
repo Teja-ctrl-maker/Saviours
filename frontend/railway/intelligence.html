@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SupplyGuard · Risk explorer</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f6fb;color:#142641;font:15px/1.55 system-ui}header{background:#11203b;padding:18px 5%;color:#94f5dc}a{color:inherit;margin-right:25px}main{max-width:1120px;margin:auto;padding:20px}article,section{background:white;border:1px solid #dee6f0;border-radius:15px;padding:20px;margin:12px 0;overflow-wrap:anywhere}h1,h2,p{margin:5px 0 12px}h2{font-size:18px}input,button,select{font:inherit;padding:10px;border:1px solid #c3d1e1;border-radius:8px;max-width:100%;margin:4px 0}button{background:#2257cc;color:white;cursor:pointer}button:disabled{opacity:.45}small{color:#536884}b{display:block;font-size:22px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(230px,100%),1fr));gap:10px}section{margin:0;border-left:4px solid #09a994}pre{white-space:pre-wrap;font:inherit}#answer{color:#125659}summary{cursor:pointer;font-weight:600}
+</style>
+<header><a href="/">← Control tower</a>SYNTHETIC DATA · READ ONLY</header>
+<main><h1>Risk explorer</h1>
+<form id="find"><input id="terms" aria-label="Filter" placeholder="PO, supplier ID or severity" maxlength="60"> <button>Search</button> <small id="count"></small></form>
+<button id="prev" aria-label="Previous page">‹</button> <select id="orders" aria-label="Purchase order"></select> <button id="next" aria-label="Next page">›</button> <select id="revision" aria-label="Revision"></select>
+<p id="message" role="status"></p>
+<div id="report" hidden>
+<article><h2 id="supplier"></h2><small id="meta"></small><pre id="notice"></pre></article>
+<div class="grid" id="metrics"></div>
+<article><h2 id="decision"></h2><p id="why"></p><p id="inventory"></p><details><summary id="citation"></summary><p id="clause"></p></details></article>
+<article><h2>Experimental forecasts</h2><small>Each forecast starts on the date shown. Demand covers the entire window. A shortage means backlog exceeds released stock.</small><pre id="forecasts"></pre></article>
+<article><h2>Compare options</h2><small>Amounts in INR. Spend and modeled cost may overlap. Partial estimates exclude unknown costs. All actions remain disabled.</small><div id="options"></div></article>
+<article><h2>Check the evidence</h2><form id="ask"><input id="question" aria-label="Question" placeholder="What is the exposure?" maxlength="240" required> <button>Look up</button></form><p id="answer"></p><small>Keyword lookup covers contract, shortage, cost, supplier and exposure.</small></article>
+<article><h2>Proposed reply · unsent</h2><p id="draft"></p><button id="copy">Copy for ChatGPT review</button> <span id="copied"></span></article>
+</div></main>
+<script>
+const el=id=>document.getElementById(id), put=(id,v)=>el(id).textContent=v;
+const money=n=>n==null?'Unknown':(n/100).toLocaleString('en-IN',{style:'currency',currency:'INR'});
+let offset=0,term='',seq=0,context='';
+async function get(path){
+ const res=await fetch('/api/intelligence'+path);
+ if(!res.ok)throw Error('Unable to load this record.');
+ return res.json()
+}
+async function list(n){
+ const id=++seq;offset=n;el('report').hidden=true;put('message','Loading…');
+ const data=await get('?'+new URLSearchParams({q:term,offset:n}));
+ if(id!==seq)return;
+ el('orders').replaceChildren(...data.items.map(x=>new Option(x.po+' · '+x.severity,x.po)));
+ put('count',data.total+' orders');el('prev').disabled=n===0;el('next').disabled=n+50>=data.total;
+ if(data.total)return show();
+ put('message','No matching synthetic orders.');el('revision').replaceChildren()
+}
+async function show(rev='',question=''){
+ const id=++seq;el('report').hidden=true;
+ const r=await get('/'+el('orders').value+'?'+new URLSearchParams({...rev?{revision:rev}:{},question}));
+ if(id!==seq)return;
+ el('revision').replaceChildren(...Array.from({length:r.revisions},(_,i)=>new Option('Revision '+(i+1),i+1)));
+ el('revision').value=r.revision;
+ put('message','');put('copied','');put('supplier',r.legal_name+' · '+r.sid);
+ put('meta',[r.version,r.as_of,'HQ '+r.headquarters_city,r.mat,r.plant].join(' / '));
+ put('notice',r.subject+'\n'+r.notice);
+ el('metrics').replaceChildren();
+ for(const [label,value] of [['Gross exposure · '+r.scope,money(r.gross)],['Additional shortage',r.incremental+' '+r.unit],['Proposed spend',money(r.spend)],['Experimental delay risk at order',r.delay_probability==null?'Unavailable':(100*r.delay_probability).toFixed(1)+'%']]){
+ const box=document.createElement('section'),v=document.createElement('b');v.textContent=value;box.append(label,v);el('metrics').append(box)}
+ put('forecasts',r.forecasts.map(f=>{
+ const demand=f.model.startsWith('M3');
+ const label=demand?'Demand':f.model==='M5'?'Negative operating cash flow':'Shortage';
+ return f.day+' → '+f.maturity+'    '+label+'    '+(demand?f.forecast.toFixed(1)+' '+r.unit:(100*f.forecast).toFixed(2)+'%')
+ }).join('\n')||'No forecast available for this report date.');
+ put('decision',r.action+' · '+r.status);put('why',(r.reasons||'No flags recorded')+(r.anomaly?' · Atypical order':''));
+ put('inventory','Released '+r.released+' · Safety stock '+r.safety+' · Demand '+r.demand+' '+r.unit+' · Needed '+r.first_need+' · ETA '+r.eta);
+ for(const k of ['clause','citation','draft','answer'])put(k,r[k]);
+ el('options').replaceChildren();
+ for(const o of r.options){
+ const row=document.createElement('details'),title=document.createElement('summary'),desc=document.createElement('pre');
+ title.textContent=o.action+' · '+o.status+' · Spend '+money(o.spend)+' · Cost '+money(o.cost);
+ desc.textContent=[o.option_id,o.scope,o.reasons,...o.lines.map(x=>x.sid+' / '+x.site+' · '+x.qty+' '+r.unit+' usable '+x.usable)].filter(Boolean).join('\n');
+ row.append(title,desc);el('options').append(row)}
+ context=['Review this synthetic draft only. Do not send or approve.',r.version,r.citation,r.clause,r.status,r.reasons,r.draft].join('\n');
+ el('report').hidden=false
+}
+window.onunhandledrejection=()=>put('message','Unable to load. Retry the search.');
+el('find').onsubmit=e=>{e.preventDefault();term=el('terms').value;list(0)};
+el('prev').onclick=()=>list(offset-50);el('next').onclick=()=>list(offset+50);
+el('orders').onchange=()=>show();el('revision').onchange=()=>show(el('revision').value);
+el('ask').onsubmit=e=>{e.preventDefault();show(el('revision').value,el('question').value)};
+el('copy').onclick=async()=>{try{await navigator.clipboard.writeText(context);put('copied','Copied')}catch{put('copied','Clipboard unavailable. Select the draft manually.')}};
+const requested=new URLSearchParams(location.search).get('po');
+if(/^(HIST|SIM)-[0-9]{6}$/.test(requested)){term=requested;el('terms').value=term}
+list(0)
+</script></html>

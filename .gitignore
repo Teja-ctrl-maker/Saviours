@@ -15,3 +15,7 @@ __pycache__/
 /.runtime/
 /outputs/
 /sourcing_demo/outputs/
+
+/models/artifacts/
+/evaluation/reports/phase11/
+.ruff_cache/

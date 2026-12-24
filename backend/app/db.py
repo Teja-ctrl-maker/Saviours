@@ -149,6 +149,9 @@ def approve_linked_disruption(incident_id, comment):
             raise HTTPException(422, "The calculation is incomplete. Submit verified evidence before approving.")
         report["status"] = "COMPLETED"
         report["review"].update(required=False, approved=True, comment=comment)
+        if report.get("dataset") == "SYNTHETIC":
+            from backend.app.mitigation import finalize
+            finalize(report)
         connection.execute("UPDATE incidents SET status = ?, report = ? WHERE id = ?",
                            (report["status"], json.dumps(report), incident_id))
         connection.execute("INSERT INTO audit(event,details) VALUES (?, ?)",

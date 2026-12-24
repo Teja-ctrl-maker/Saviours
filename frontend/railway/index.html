@@ -24,12 +24,15 @@ table{width:100%;border-collapse:collapse}th{text-align:left;color:#8995a8;font-
 .what-if-frame{display:block;width:100%;height:max(730px,calc(100vh - 180px));border:1px solid var(--line);border-radius:12px;background:var(--white)}
 .approval-controls{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}.approval-details{margin-top:15px}.approval-details summary{cursor:pointer;font-weight:650}
 [hidden]{display:none!important}
+#finalMitigation{margin:22px 0;overflow-wrap:anywhere}#finalMitigation h3{margin:24px 0 10px}#finalMitigation small{color:#49617a}.mitigation-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(180px,100%),1fr));gap:10px;margin-top:18px}
+.mitigation-metrics>div,.mitigation-supplier,.mitigation-letter{background:#f4f7fb;padding:16px;border-radius:10px;line-height:1.6}.mitigation-metrics strong{display:block;font-size:20px}.mitigation-metrics>div:last-child{background:#e1f8f1;color:#066659}.mitigation-supplier{border-left:4px solid #16b8a6;margin:6px 0}.mitigation-letter pre{white-space:pre-wrap;font:inherit;margin:18px 0}.mitigation-letter{border:1px solid #dce3ee;background:white}
 </style></head>
 <body><div class="app">
 <aside class="sidebar">
  <div class="brand"><div class="brandmark">S</div><div><b>SUPPLYGUARD</b><small>CONTROL TOWER</small></div></div>
  <div class="navlabel">WORKSPACE</div>
  <a class="nav active" data-page="overview"><span class="ico">▦</span><span class="txt">Overview</span></a>
+ <a href="/intelligence" style="display:block;color:#76e6d6;padding:12px;text-decoration:none">↗ Risk explorer</a>
  <a class="nav" data-page="incidents"><span class="ico">◉</span><span class="txt">Incidents</span></a>
  <a class="nav" data-page="evaluation"><span class="ico">▥</span><span class="txt">Dataset Evaluation</span></a>
  <a class="nav" data-page="what-if" href="/what-if-demo/" aria-label="What-if"><span class="ico">◇</span><span class="txt">What-if</span></a>
@@ -89,6 +92,18 @@ table{width:100%;border-collapse:collapse}th{text-align:left;color:#8995a8;font-
   <section class="page" id="page-new">
    <div class="heading"><div><h1>Register a disruption</h1><p class="sub">Enter the affected purchase order and delivery evidence. SupplyGuard reads the agreement linked to that PO in the ERP.</p></div></div>
    <div class="columns"><div class="panel"><div class="panelhead"><h3>Purchase order and delivery evidence</h3></div>
+    <details class="approval-details" id="noticeReplay">
+     <summary>Analyze a synthetic supplier email</summary>
+     <p>Paste a generated delay notice. Change only its arrival date to recalculate at the original intake. Only the synthetic order ID and date leave this browser. Replay opens the latest saved report. Neither action submits an order.</p>
+     <label for="sampleBody">Synthetic email body</label>
+     <textarea id="sampleBody" rows="6" maxlength="12000" style="width:100%"></textarea>
+     <button type="button" class="btn" id="matchNotice">Replay original</button>
+     <button type="button" class="btn" id="recalculate">Recalculate impact</button>
+     <button type="button" class="btn" id="loadNotice">Load example</button>
+     <button type="button" class="btn primary" id="saveScreen" hidden>Save for review</button>
+     <pre id="impactPreview" style="white-space:pre-wrap;font:inherit" role="status"></pre>
+     <span role="status" id="matchStatus"></span>
+    </details>
     <form id="incidentForm" onsubmit="submitIncident(event)"><div class="formgrid">
      <div class="field"><label for="linkedPoId">Purchase order</label><input id="linkedPoId" placeholder="PO-000017" maxlength="53" required></div>
      <div class="field"><label for="sourceDate">Assessment date (IST)</label><input id="sourceDate" type="date" required></div>
@@ -256,8 +271,8 @@ table{width:100%;border-collapse:collapse}th{text-align:left;color:#8995a8;font-
   <div class="footer">SUPPLYGUARD · LOCAL HACKATHON PROTOTYPE · Verify all outputs against official source data before use.</div>
  </div>
 </main></div><div class="toast" id="toast"></div>
-<script src="/assets/incidents.js?v=workspace-overview"></script>
-<script src="/assets/approvals.js?v=verified-delivery" defer></script>
+<script src="/assets/incidents.js?v=final-report"></script>
+<script src="/assets/approvals.js?v=approved-draft" defer></script>
 <script>
 const $=id=>document.getElementById(id);
 function toast(t){$('toast').textContent=t;$('toast').classList.add('show');setTimeout(()=>$('toast').classList.remove('show'),2800)}
@@ -472,10 +487,11 @@ function viewIncident(id) {
         <div class="kpirow"><span>Affected POs</span><b>${esc((report.affected_pos || []).join(', ') || 'None')}</b></div>
         ${approvalRow}
         <div class="kpirow"><span>Financial exposure</span><b>${money(report.financial_breakdown?.total_exposure)}</b></div>
-        <h4>Structured report</h4><pre class="resultbox">${esc(JSON.stringify(report, null, 2))}</pre>`;
+        ${finalMitigationMarkup(report)}
+        <details><summary>Structured report</summary><pre class="resultbox">${esc(JSON.stringify(report, null, 2))}</pre></details>`;
     $('detailPanel').scrollIntoView({behavior:'smooth'});
 }
-function renderApprovals(){let a=incidents.filter(x=>x.status==='PAUSED_HITL_REQUIRED');$('approvalList').innerHTML=a.length?a.map(x=>`<div class="approval"><h4>Incident ${short(x.incident_id)}</h4><p>${esc((x.notice||'').slice(0,150))}</p><div class="kpirow"><span>Exposure</span><b>${money(x.report.financial_breakdown?.total_exposure)}</b></div><div class="kpirow"><span>Confidence</span><b>${x.report.confidence_score}</b></div><div class="kpirow"><span>Affected POs</span><b>${esc((x.report.affected_pos||[]).join(', '))||'None'}</b></div><div class="approval-controls"><button class="btn primary small" onclick="document.dispatchEvent(new CustomEvent('approvals:incident',{detail:'${x.incident_id}'}))">Review incident</button></div></div>`).join(''):'<div class="empty">No incident decisions pending.</div>'}
+function renderApprovals(){let a=incidents.filter(x=>x.status==='PAUSED_HITL_REQUIRED');$('approvalList').innerHTML=a.length?a.map(x=>`<div class="approval"><h4>Incident ${short(x.incident_id)}</h4><p>${esc((x.notice||'').slice(0,150))}</p><div class="kpirow"><span>Exposure</span><b>${money(x.report.financial_breakdown?.total_exposure)}</b></div><div class="kpirow"><span>Confidence</span><b>${x.report.confidence_score ?? 'Unscored'}</b></div><div class="kpirow"><span>Affected POs</span><b>${esc((x.report.affected_pos||[]).join(', '))||'None'}</b></div><div class="approval-controls"><button class="btn primary small" onclick="document.dispatchEvent(new CustomEvent('approvals:incident',{detail:'${x.incident_id}'}))">Review incident</button></div></div>`).join(''):'<div class="empty">No incident decisions pending.</div>'}
 function renderActivity(){let a=(workspaceOverview?.recent ?? incidents).slice(0,4);$('activity').innerHTML=a.length?a.map(x=>`<div class="activity"><div class="bubble">${x.status==='COMPLETED'?'✓':'◷'}</div><div><b>${({COMPLETED:'Incident completed',PAUSED_HITL_REQUIRED:'Approval required',FAILED:'Analysis failed'})[x.status]||'Incident updated'}</b><small>${short(x.incident_id)} · ${x.created?'Tracked '+new Date(x.created).toLocaleString():x.assessment_day?'Dated '+esc(x.assessment_day):'Saved record'}</small></div></div>`).join(''):'<div class="empty">Your activity will appear here.</div>'}
 function renderChart(){
     const days = workspaceOverview ? Object.entries(workspaceOverview.daily).map(([day, count]) => ({
@@ -606,5 +622,109 @@ function clearHistory(){
     }
 }
 $('clock').textContent=new Date().toLocaleDateString();renderSuppliers();refresh();void syncIncidents();checkHealth();
+const linkedIncident=new URLSearchParams(location.search).get('incident');
+if(linkedIncident)void openSavedReport(linkedIncident);
 if(new URLSearchParams(location.search).get('page')==='contracts')showPage('contracts');
-</script></body></html>
+</script><script>
+const sampleBodyField=document.getElementById('sampleBody');
+const impactPreview=document.getElementById('impactPreview');
+const saveScreen=document.getElementById('saveScreen');
+let screenVersion=0;
+let pendingScreen=null;
+saveScreen.onclick=async()=>{
+ const snapshot=pendingScreen;
+ if(!snapshot)return;
+ saveScreen.disabled=true;
+ const status=document.getElementById('matchStatus');
+ try{
+  const response=await fetch('/api/intelligence/'+snapshot.po+'/review?'+new URLSearchParams({arrival:snapshot.eta,preview:snapshot.preview_hash}),{method:'POST'});
+  const report=await response.json();
+  if(!response.ok)throw Error(typeof report.detail==='string'?report.detail:'Unable to save.');
+  addReport(report,'Synthetic ETA review · '+snapshot.po+' · '+snapshot.eta);
+  if(snapshot===pendingScreen){
+   status.textContent='Saved '+report.incident_id+' · '+report.status+'. See Incidents.';
+   saveScreen.hidden=true;
+  }
+ }catch(error){if(snapshot===pendingScreen)status.textContent=error.message}
+ finally{saveScreen.disabled=false}
+};
+sampleBodyField.oninput=()=>{
+ screenVersion++;
+ pendingScreen=null;saveScreen.hidden=true;
+ impactPreview.textContent='';
+ document.getElementById('matchStatus').textContent='';
+};
+document.getElementById('loadNotice').onclick=async()=>{
+ const version=++screenVersion;
+ try{
+  const res=await fetch('/api/intelligence/HIST-058219?revision=1');
+  if(!res.ok)throw Error();
+  const report=await res.json();
+  if(version!==screenVersion)return;
+  sampleBodyField.value=report.notice;
+  sampleBodyField.oninput();
+ }catch{if(version===screenVersion)impactPreview.textContent='Example unavailable.'}
+};
+document.getElementById('recalculate').onclick=async()=>{
+ const version=++screenVersion;
+ pendingScreen=null;saveScreen.hidden=true;
+ const display=text=>{if(version===screenVersion)impactPreview.textContent=text};
+ document.getElementById('matchStatus').textContent='';
+ const body=sampleBodyField.value.trim().replace(/\s+/g,' ');
+ const ids=[...new Set(body.match(/\b(?:HIST|SIM)-[0-9]{6}\b/g)||[])];
+ const datePattern=/We now expect arrival on (\d{4}-\d{2}-\d{2})\./;
+ const eta=body.match(datePattern)?.[1];
+ if(ids.length!==1||!eta)return display('Use a generated delay notice with one order and an arrival date.');
+ display('Calculating from inventory and contract records…');
+ try{
+  const url='/api/intelligence/'+ids[0];
+  const ref=await fetch(url+'?revision=1');
+  if(!ref.ok)return display('No matching synthetic order.');
+  const saved=await ref.json();
+  const mask=text=>text.replace(datePattern,'[arrival]');
+  if(mask(body)!==mask(saved.notice.trim().replace(/\s+/g,' ')))return display('Only the arrival date can change. Verify the order, quantity and material.');
+  const response=await fetch(url+'/screen?arrival='+eta+'&compare_quotes=true',{method:'POST'});
+  const r=await response.json();
+  if(!response.ok)return display(typeof r.detail==='string'?r.detail:'Check the arrival date.');
+  const money=n=>(n/100).toLocaleString('en-IN',{style:'currency',currency:'INR'});
+  if(version!==screenVersion)return;
+  pendingScreen=r;saveScreen.hidden=false;
+  const q=r.quote_review;
+  const comparison=q?[
+   '', 'Quote comparison as of '+q.as_of+' · '+q.status,
+   ...(q.allocations||[]).map(a=>a.legal_name+' ('+a.sid+') · '+a.units+' '+r.unit+' · usable '+a.usable+' · expires '+a.expires+' · '+money(a.landed_paise)),
+   q.spend_paise==null?'No verified price':q.eligible_quotes+' eligible quotes · Proposed spend '+money(q.spend_paise)+' · Unfilled '+q.unfilled+' '+r.unit,
+   'Uses the intake shortage. No order placed. Spend is separate from gross exposure.', ''
+  ]:[];
+  display(['SYNTHETIC · '+r.po+' · '+r.as_of+' · '+r.status,
+   'Deadline '+r.due+' · ETA '+r.eta+' · Delay '+r.delay_days+' days',
+   'Additional shortage '+r.incremental+' '+r.unit+' · '+r.action,
+   'Idle cost '+money(r.idle_paise)+' · Customer liability '+money(r.customer_liability_paise),
+   'Gross exposure '+money(r.gross_paise)+' · '+r.scope,
+   'Potential supplier charge '+money(r.potential_supplier_charge_paise)+' · '+r.citation,
+   'Assumes full delivery and no relief. No approvals carried forward.',...comparison,
+   'Unsent draft',r.draft].join('\n'));
+ }catch{display('Local calculation unavailable.')}
+};
+document.getElementById('matchNotice').onclick=async function(){
+ const field=document.getElementById('sampleBody'),status=document.getElementById('matchStatus');
+ const normalize=text=>text.trim().replace(/\s+/g,' ');
+ const body=normalize(field.value);
+ const ids=[...new Set(body.match(/\b(?:HIST|SIM)-[0-9]{6}\b/g)||[])];
+ if(ids.length!==1){status.textContent='Expected one synthetic order ID.';return}
+ this.disabled=true;
+ status.textContent='Checking…';
+ try{
+  const res=await fetch('/api/intelligence/'+ids[0]);
+  if(res.status===404){status.textContent='No synthetic report for this order.';return}
+  if(!res.ok)throw Error();
+  const report=await res.json();
+  if(body!==normalize(field.value)||body!==normalize(report.notice)){
+   status.textContent='The message differs from the saved notice. No assessment reused.';return
+  }
+  location.assign('/intelligence?po='+ids[0]);
+ }catch{status.textContent='Lookup unavailable. Try again.'}
+ finally{this.disabled=false}
+};
+</script>
+</body></html>

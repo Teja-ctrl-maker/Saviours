@@ -476,7 +476,11 @@
                 byId("incidentApprovalKey").value, body);
             addReport(report, saved.notice);
             if (incident === review) closeIncident();
-            toast("Approved plan saved to the incident.");
+            if (report.final_mitigation) {
+                showPage("incidents");
+                viewIncident(report.incident_id);
+                toast("Review approved. Email draft saved and unsent.");
+            } else toast("Approved plan saved to the incident.");
         } catch (error) {
             if (incident === review) byId("incidentApprovalStatus").textContent = error.message;
         } finally {

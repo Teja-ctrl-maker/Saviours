@@ -170,3 +170,66 @@ function lockWorkspaceOverview() {
     document.getElementById("workspaceOverviewStatus").textContent = "Showing incidents tracked in this browser.";
     refresh();
 }
+
+function finalMitigationMarkup(report) {
+    const final = report.final_mitigation;
+    if (!final || report.status !== "COMPLETED") return "";
+    const a = report.assessment, quotes = a.quote_review, model = final.model, email = final.email;
+    const amount = n => n == null ? "Unavailable" : (n / 100).toLocaleString("en-IN", {style:"currency",currency:"INR"});
+    const metric = (name, value) => '<div><small>'+esc(name)+'</small><strong>'+esc(value)+'</strong></div>';
+    const suppliers = quotes.allocations.map(line =>
+        '<div class="mitigation-supplier"><strong>'+esc(line.legal_name)+'</strong> · '+esc(line.sid)+
+        '<p>'+esc(line.units)+' '+esc(a.unit)+' · Usable '+esc(line.usable)+' · Quote valid through '+esc(line.expires)+'</p>'+
+        '<small>Purchase '+amount(line.units*line.price)+' + freight '+amount(line.freight)+' = '+amount(line.landed_paise)+'</small></div>'
+    ).join("");
+    return `<section id="finalMitigation">
+      <small>SYNTHETIC · REVIEW APPROVED · NO ORDER PLACED</small>
+      <h2>Final mitigation report · ${esc(a.po)}</h2>
+      <p>Deadline ${esc(a.due)} · Reported arrival ${esc(a.eta)} · ${esc(a.delay_days)} days late</p>
+      <div class="mitigation-metrics">
+        ${metric("Gross exposure",amount(a.gross_paise))}
+        ${metric("Backup spend",amount(quotes.spend_paise))}
+        ${metric("Modeled mitigation cost",amount(model?.cost_paise))}
+        ${metric("Estimated savings",amount(model?.savings_paise))}
+      </div>
+      <p>${model ? "Modeled cost includes backup spend. Savings are projected." : "No matching cost scenario. Savings are unknown."}</p>
+      <small>Potential supplier charge ${amount(a.potential_supplier_charge_paise)} · Separate from savings · ${esc(a.citation)}</small>
+      <h3>Selected backup supplier</h3>
+      ${suppliers || "<p>No backup required.</p>"}
+      <p>Additional shortage ${esc(a.incremental)} ${esc(a.unit)} · Unfilled after planned allocation ${esc(quotes.unfilled)} ${esc(a.unit)}</p>
+      <h3>Email draft <span class="status paused">Unsent</span></h3>
+      <div class="mitigation-letter">
+        <p>To &nbsp; ${esc(email.recipient || "Verify supplier address")}</p>
+        <strong>${esc(email.subject)}</strong>
+        <pre id="approvedDraft">${esc(email.body)}</pre>
+        <button type="button" class="btn small" id="copyApprovedDraft">Copy draft</button>
+        <span role="status" id="copyDraftStatus"></span>
+      </div>
+    </section>`;
+}
+
+document.addEventListener("click", async event => {
+    if (event.target.id !== "copyApprovedDraft") return;
+    const status = document.getElementById("copyDraftStatus");
+    try {
+        await navigator.clipboard.writeText(document.getElementById("approvedDraft").textContent);
+        status.textContent = "Copied. Nothing sent.";
+    } catch {
+        status.textContent = "Select the draft text to copy it manually.";
+    }
+});
+
+async function openSavedReport(id) {
+    showPage("incidents");
+    try {
+        if (!INCIDENT_ID.test(id)) throw Error();
+        const response = await fetch("/api/v1/incidents/"+id,{cache:"no-store"});
+        if (!response.ok) throw Error();
+        const report = await response.json();
+        if (report.incident_id !== id) throw Error();
+        addReport(report,(report.affected_pos || []).join(", "));
+        viewIncident(id);
+    } catch {
+        document.getElementById("trackStatus").textContent="Could not open this saved incident.";
+    }
+}

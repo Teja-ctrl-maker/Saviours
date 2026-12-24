@@ -18,3 +18,8 @@ supplyguard.db
 **/*.sqlite3
 **/*.sqlite3-*
 sourcing_demo/outputs
+
+outputs
+models
+evaluation
+.ruff_cache

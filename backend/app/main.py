@@ -8,6 +8,7 @@ from fastapi.responses import FileResponse,HTMLResponse
 from pathlib import Path
 
 from backend import PROJECT_ROOT
+from backend.app.intelligence import router as intelligence_router
 from secrets import token_urlsafe
 from backend.app.db import approve_linked_disruption,check_ready,init_db,get,get_reports,find_submission,workspace_overview
 from backend.app.schemas import IncidentIn,ApprovalIn,IncidentLookup
@@ -55,6 +56,7 @@ async def lifespan(application: FastAPI):
 
 app=FastAPI(title="SupplyGuard",version="3.0.0",lifespan=lifespan)
 STATIC = PROJECT_ROOT / "frontend" / "railway"
+app.include_router(intelligence_router)
 app.include_router(what_if_demo_router)
 app.include_router(email_approval_router)
 app.include_router(linked_disruptions_router)
